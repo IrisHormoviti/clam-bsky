@@ -1,0 +1,368 @@
+// The breadcrumb path control, split so it reads as one widget but obeys the
+// panel's layers: a compact key that sits in the header row, and the strip it
+// opens, which draws above the rest of the panel so its sheet dims it.
+
+import { Theme, UiSound, PathSegment } from "theme.slint";
+import { SheetBackdrop } from "sheet.slint";
+import { InkIcon } from "icon.slint";
+
+// The rounded surface the key and the strip share. Square on the left, where
+// it hangs off the header slot, and rounded on the right.
+component PathCard inherits Rectangle {
+	in property <bool> has-back: false;
+	in-out property <length> back-width: 0px;
+	in property <bool> divider: true;
+	in property <bool> interactive: true;
+	callback up();
+
+	border-top-right-radius: 9px;
+	border-bottom-right-radius: 9px;
+	background: @linear-gradient(180deg, Theme.surface-strong 0%, Theme.surface 60%, Theme.outline 100%);
+	clip: true;
+	drop-shadow-blur: 8px;
+	drop-shadow-offset-y: 3px;
+	drop-shadow-color: #50000000;
+
+	animate width { duration: 110ms; easing: ease-out; }
+	animate back-width { duration: 110ms; easing: ease-out; }
+
+	// Back cell: the dark key, styled after the floating window's old back
+	// tab. It steps up one folder, or closes the window at that window's root.
+	if root.has-back: Rectangle {
+		x: 0;
+		y: 0;
+		width: root.back-width;
+		height: parent.height;
+		background: back-touch.pressed
+			? @linear-gradient(180deg, #0f0f0f 0%, #262626 70%, #4a4a4a 100%)
+			: @linear-gradient(180deg, #4a4a4a 0%, #171717 100%);
+
+		InkIcon {
+			x: (parent.width - 20px) / 2;
+			y: (parent.height - 20px) / 2 + (back-touch.pressed ? 1px : 0px);
+			width: 20px;
+			height: 20px;
+			source: @image-url("../../../../assets/icons/actions/24/go-previous.svg");
+			ink: #ffffff;
+		}
+		back-touch := TouchArea {
+			enabled: root.interactive;
+			pointer-event(event) => {
+				if (event.kind == PointerEventKind.down) {
+					UiSound.play("button-pressed");
+				} else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+					UiSound.play("button-released");
+				}
+			}
+			clicked => { root.up(); }
+		}
+	}
+
+	if root.has-back && root.divider: Rectangle {
+		x: root.back-width - 1px;
+		y: 4px;
+		width: 1px;
+		height: max(0px, parent.height - 8px);
+		background: Theme.outline;
+	}
+
+	@children
+}
+
+// The compact key. It is only as wide as the back cell and the folder name
+// need; the header slot caps it when the name is long.
+export component PathBar inherits Rectangle {
+	in property <[PathSegment]> segments;
+	in property <bool> can-go-up;
+	in property <bool> show-up: true;
+	in property <length> font-size: Theme.font-small;
+	in property <length> bar-height: 34px;
+	// The header row's height; the key fills it, flush to the top.
+	in property <length> header-height: 56px;
+	// Open covers both a tap and a live drag hovering the header; the key
+	// hides either way.
+	in property <bool> expanded: false;
+	callback up();
+	callback expand();
+
+	property <bool> has-back: root.show-up && root.can-go-up;
+	property <length> back-width: root.has-back ? root.bar-height : 0px;
+	property <string> current-title: root.segments.length > 0
+		? root.segments[root.segments.length - 1].title
+		: "";
+	property <bool> current-accent: root.segments.length > 0
+		&& root.segments[root.segments.length - 1].accent;
+	property <length> card-width: root.back-width + min(
+		max(0px, root.width - root.back-width),
+		measure.preferred-width + 22px
+	);
+
+	// The name fades in when the path changes, while the key's width slides
+	// between the old and the new folder.
+	property <string> shown-title: root.current-title;
+	property <float> title-opacity: 1;
+	fade-timer := Timer {
+		interval: 16ms;
+		running: false;
+		triggered => { root.title-opacity = 1; fade-timer.running = false; }
+	}
+	changed current-title => {
+		root.title-opacity = 0;
+		root.shown-title = root.current-title;
+		fade-timer.running = true;
+	}
+
+	animate title-opacity { duration: 80ms; easing: ease-out; }
+
+	width: 100%;
+	height: 100%;
+	background: transparent;
+
+	// Measures the folder name without taking part in the key's layout, so
+	// the width can size to the text without a binding loop.
+	measure := Text {
+		text: root.current-title;
+		font-size: root.font-size;
+		font-weight: 500;
+		visible: false;
+	}
+
+	card := PathCard {
+		x: 0;
+		y: 0;
+		height: root.header-height;
+		width: max(root.bar-height, root.card-width);
+		has-back: root.has-back;
+		back-width: root.back-width;
+		interactive: !root.expanded;
+		opacity: root.expanded ? 0 : 1;
+		up => { root.up(); }
+
+		animate opacity { duration: Theme.motion-fast; easing: ease-out; }
+
+		Text {
+			x: card.back-width + 10px;
+			y: 0;
+			width: max(0px, parent.width - card.back-width - 16px);
+			height: parent.height;
+			text: root.shown-title;
+			color: root.current-accent ? Theme.accent : Theme.text;
+			font-size: root.font-size;
+			font-weight: 500;
+			horizontal-alignment: left;
+			vertical-alignment: center;
+			overflow: elide;
+			wrap: no-wrap;
+			opacity: root.title-opacity;
+		}
+		TouchArea {
+			x: root.back-width;
+			y: 0;
+			width: max(0px, parent.width - root.back-width);
+			height: parent.height;
+			enabled: !root.expanded;
+			pointer-event(event) => {
+				if (event.kind == PointerEventKind.down) {
+					UiSound.play("button-pressed");
+				} else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+					UiSound.play("button-released");
+				}
+			}
+			clicked => { root.expand(); }
+		}
+	}
+}
+
+// The open strip: the whole path as scrolling crumbs over the dimmed panel.
+// The skin places it above the content and the action bar, so it can dim
+// them, and starts it from the key's own slot and width.
+export component PathBarSheet inherits Rectangle {
+	in property <[PathSegment]> segments;
+	in property <bool> open: false;
+	in property <bool> can-go-up;
+	in property <bool> show-up: true;
+	in property <length> font-size: Theme.font-small;
+	in property <length> bar-height: 34px;
+	in property <length> header-height: 56px;
+	// The header slot the key sits in, so the strip grows out of it.
+	in property <length> slot-x: 0px;
+	in property <length> slot-width: 0px;
+	// The live drag pointer in design units, so the strip can spring into
+	// the crumb the item is held over.
+	in property <bool> drag-active: false;
+	in property <length> drag-x: 0px;
+	in property <length> drag-y: 0px;
+	in property <float> ui-scale: 1.0;
+	callback activated(string);
+	callback up();
+	callback dismissed();
+	callback spring(string);
+
+	property <bool> has-back: root.show-up && root.can-go-up;
+	property <length> back-width: root.has-back ? root.bar-height : 0px;
+	property <string> current-title: root.segments.length > 0
+		? root.segments[root.segments.length - 1].title
+		: "";
+	property <length> collapsed-width: root.back-width + min(
+		max(0px, root.slot-width - root.back-width),
+		measure.preferred-width + 22px
+	);
+	// The open strip is only as wide as the crumbs need, capped by the panel
+	// so a deep path scrolls instead of overflowing.
+	property <length> expanded-width: min(
+		root.width - root.slot-x,
+		max(root.collapsed-width, root.back-width + crumbs-row.preferred-width + 16px)
+	);
+
+	width: 100%;
+	height: 100%;
+	background: transparent;
+
+	measure := Text {
+		text: root.current-title;
+		font-size: root.font-size;
+		font-weight: 500;
+		visible: false;
+	}
+
+	// Every time the strip opens, the crumbs start at the root end.
+	changed open => {
+		if (root.open) {
+			flick.content-x = 0px;
+		}
+	}
+
+	SheetBackdrop {
+		open: root.open;
+		dismissed => { root.dismissed(); }
+	}
+
+	card := PathCard {
+		x: root.slot-x;
+		y: 0;
+		height: root.header-height;
+		width: root.open ? root.expanded-width : root.collapsed-width;
+		has-back: root.has-back;
+		back-width: root.back-width;
+		divider: false;
+		interactive: root.open;
+		opacity: root.open ? 1 : 0;
+		// Keep the fading card alive while it collapses back into the key.
+		visible: root.open || card.opacity > 0.005;
+		up => { root.up(); }
+
+		animate opacity { duration: Theme.motion-fast; easing: ease-out; }
+
+		// The strip scrolls horizontally when the path is longer than the
+		// header, starting at the root end.
+		flick := Flickable {
+			x: card.back-width;
+			y: 0;
+			width: max(0px, parent.width - card.back-width);
+			height: root.header-height;
+			interactive: root.open;
+			property <int> step: 0;
+			property <bool> step-known: false;
+			changed viewport-x => {
+				let now = floor(self.content-x / 120px);
+				if (!self.step-known) {
+					self.step-known = true;
+					self.step = now;
+				} else if (now != self.step) {
+					UiSound.play(now > self.step ? "scroll-left" : "scroll-right");
+					self.step = now;
+				}
+			}
+			content-width: crumbs-row.preferred-width + 16px;
+			content-height: root.header-height;
+
+			crumbs-row := HorizontalLayout {
+				x: 8px;
+				y: 0;
+				width: crumbs-row.preferred-width;
+				height: root.header-height;
+				spacing: 0px;
+				cross-axis-alignment: center;
+
+				// One cell per folder. The separator rides inside the cell so
+				// the strip is a single flat layout: a nested layout here
+				// would make the Flickable's height fight its content.
+				for segment[i] in root.segments: crumb := Rectangle {
+					width: (i > 0 ? 16px : 0px) + crumb-text.preferred-width + 18px;
+					height: max(0px, root.header-height - 8px);
+					border-radius: 6px;
+					// The crumb under a live drag springs into its folder
+					// once held; mark it while it is hot. `absolute-position`
+					// is mapped through the canvas scale, so divide it back
+					// out to reach the design point the shell reports.
+					property <length> hot-x: crumb.absolute-position.x / root.ui-scale;
+					property <length> hot-y: crumb.absolute-position.y / root.ui-scale;
+					property <bool> hot: root.drag-active
+						&& root.drag-x >= crumb.hot-x
+						&& root.drag-x < crumb.hot-x + crumb.width
+						&& root.drag-y >= crumb.hot-y
+						&& root.drag-y < crumb.hot-y + crumb.height;
+					property <bool> fired: false;
+					changed hot => { if (!crumb.hot) { crumb.fired = false; } }
+
+					background: crumb.hot
+						? Theme.accent.transparentize(0.8)
+						: (crumb-touch.pressed ? Theme.outline : transparent);
+
+					Timer {
+						interval: 650ms;
+						running: crumb.hot && !crumb.fired;
+						triggered => {
+							crumb.fired = true;
+							root.spring(segment.path);
+						}
+					}
+
+
+					if i > 0: InkIcon {
+						x: 0;
+						y: (parent.height - 9px) / 2;
+						width: 16px;
+						height: 9px;
+						source: @image-url("../../../../assets/icons/actions/24/go-next.svg");
+						ink: Theme.text-muted;
+					}
+					crumb-text := Text {
+						x: (i > 0 ? 16px : 0px) + 6px;
+						y: 0;
+						width: crumb-text.preferred-width;
+						height: parent.height;
+						text: segment.title;
+						color: segment.accent
+							? Theme.accent
+							: (i == root.segments.length - 1 ? Theme.text : Theme.text-muted);
+						font-size: root.font-size;
+						font-weight: i == root.segments.length - 1 ? 600 : 400;
+						horizontal-alignment: left;
+						vertical-alignment: center;
+						overflow: elide;
+						wrap: no-wrap;
+					}
+					crumb-touch := TouchArea {
+						pointer-event(event) => {
+							if (event.kind == PointerEventKind.down) {
+								UiSound.play("button-pressed");
+							} else if (event.kind == PointerEventKind.up
+								|| event.kind == PointerEventKind.cancel) {
+								UiSound.play("button-released");
+							}
+						}
+						clicked => {
+							root.dismissed();
+							// The last crumb is the current folder: a tap just
+							// closes the path.
+							if (i < root.segments.length - 1) {
+								root.activated(segment.path);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

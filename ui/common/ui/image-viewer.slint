@@ -1,0 +1,272 @@
+// The Home Menu's image viewer.
+//
+// The picture fills the top panel and the menu is the action bar's sheet, the
+// same shape the viewer had as an applet. It is part of the shell now: no
+// host, no second UI process. The picture grows out of the banner when the
+// view opens and glides between the two panels, as the compositor animated the
+// applet's own surface.
+
+import { UiTheme } from "theme.slint";
+import { Key, KeyFace, KeyStrip, Slider } from "controls.slint";
+import { InkIcon } from "../hishell-toolkit/ui/icon.slint";
+
+// The full-panel picture. Zoom, rotation and pan are properties so the shell
+// can drive the stepped gestures; the touch gestures apply locally and report
+// the result when they end.
+export component ImageView inherits Rectangle {
+	// A host that draws the picture on its own surface leaves this false: the
+	// view then only carries the touch gestures.
+	in property <bool> draw: true;
+	in property <image> picture;
+	// The picture being replaced and the slide direction (±1), so a switch
+	// slides the old frame out and the new one in.
+	in property <image> outgoing;
+	in property <float> direction: 1.0;
+	// 1.0 at the start of a slide, 0.0 at rest.
+	in-out property <float> pos: 0.0;
+	// The entrance scale: the banner's share of the panel while the view
+	// grows out of it, 1.0 at rest.
+	in property <float> grow: 1.0;
+
+	// The picture's pixel size, so the pan limits can be computed.
+	in property <float> natural-width: 1;
+	in property <float> natural-height: 1;
+	in-out property <float> scale: 1.0;
+	in-out property <float> rotation: 0.0;
+	in-out property <float> pan-x: 0.0;
+	in-out property <float> pan-y: 0.0;
+	callback panned(float, float);
+	callback transformed(float);
+
+	background: transparent;
+	opacity: root.draw ? 1 : 0;
+
+	// Once the picture fills the panel, the view sits on its own dark plate;
+	// while it grows, the plate is invisible so the Home Menu's banner stays
+	// behind the card, and a rotated or zoomed picture still has black
+	// around it.
+	Rectangle {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		background: #0b0b0d;
+		opacity: root.grow >= 0.999 ? 1 : 0;
+	}
+
+	property <float> panel-width: max(root.width / 1px, 1);
+	property <float> panel-height: max(root.height / 1px, 1);
+	property <float> fit: min(
+		root.panel-width / max(root.natural-width, 1),
+		root.panel-height / max(root.natural-height, 1),
+	);
+	property <float> drawn-width: root.natural-width * root.fit * root.scale;
+	property <float> drawn-height: root.natural-height * root.fit * root.scale;
+	property <float> limit-x: max(0, (root.drawn-width - root.panel-width) / 2);
+	property <float> limit-y: max(0, (root.drawn-height - root.panel-height) / 2);
+
+	function clamp-pan() {
+		let x = clamp(root.pan-x, -root.limit-x, root.limit-x);
+		let y = clamp(root.pan-y, -root.limit-y, root.limit-y);
+		if (x != root.pan-x || y != root.pan-y) {
+			root.pan-x = x;
+			root.pan-y = y;
+			root.panned(x, y);
+		}
+	}
+
+	// The dark plate belongs to the picture, not to the panel: while the
+	// view grows out of the banner, everything outside the card is the Home
+	// Menu's own banner, exactly as the applet's surface left it.
+	stage := Rectangle {
+		x: root.pan-x * 1px;
+		y: root.pan-y * 1px;
+		width: root.width;
+		height: root.height;
+		background: #0b0b0d;
+		transform-origin: {
+			x: self.width / 2,
+			y: self.height / 2,
+		};
+		// The entrance scales the whole picture around the panel's centre,
+		// which is the banner's own centre.
+		transform-scale-x: root.scale * root.grow;
+		transform-scale-y: root.scale * root.grow;
+		transform-rotation: root.rotation * 1deg;
+
+		Image {
+			x: root.direction * (root.pos - 1.0) * parent.width;
+			y: 0px;
+			width: parent.width;
+			height: parent.height;
+			source: root.outgoing;
+			image-fit: contain;
+		}
+		Image {
+			x: root.direction * root.pos * parent.width;
+			y: 0px;
+			width: parent.width;
+			height: parent.height;
+			source: root.picture;
+			image-fit: contain;
+		}
+	}
+
+	// One finger drags to pan. The move is applied locally so it tracks the
+	// finger at frame rate; the shell is told the result on release.
+	touch := TouchArea {
+		property <length> anchor-x: 0px;
+		property <length> anchor-y: 0px;
+		property <float> base-x: 0.0;
+		property <float> base-y: 0.0;
+
+		pointer-event(event) => {
+			if (event.kind == PointerEventKind.down) {
+				self.anchor-x = self.mouse-x;
+				self.anchor-y = self.mouse-y;
+				self.base-x = root.pan-x;
+				self.base-y = root.pan-y;
+			} else if (event.kind == PointerEventKind.move && self.pressed) {
+				root.pan-x = self.base-x + (self.mouse-x - self.anchor-x) / 1px;
+				root.pan-y = self.base-y + (self.mouse-y - self.anchor-y) / 1px;
+			} else if (event.kind == PointerEventKind.up
+				|| event.kind == PointerEventKind.cancel) {
+				root.panned(root.pan-x, root.pan-y);
+			}
+		}
+	}
+
+	// Two fingers pinch to zoom. The gesture is applied locally; the shell is
+	// told the result when it ends.
+	gesture := ScaleRotateGestureHandler {
+		property <float> start-scale: 1.0;
+		started => { self.start-scale = root.scale; }
+		updated => { root.scale = clamp(self.start-scale * self.scale, 1.0, 4.0); }
+		ended => { root.transformed(root.scale); }
+	}
+
+	changed pan-x => { root.clamp-pan(); }
+	changed pan-y => { root.clamp-pan(); }
+	changed scale => { root.clamp-pan(); }
+	changed natural-width => { root.clamp-pan(); }
+	changed natural-height => { root.clamp-pan(); }
+}
+
+// The menu card's contents for the action bar's sheet. The shell draws the
+// card, the scrim and the bar; this component is the sheet body.
+export component ImageMenu inherits Rectangle {
+	in property <int> zoom: 100;
+	callback previous();
+	callback next();
+	callback rotated();
+	callback moved();
+	callback zoomed(int);
+	callback zoomed-in();
+	callback zoomed-out();
+
+	// Row 1: previous, the rotate/move pair, next.
+	Key {
+		x: 10px;
+		y: 8px;
+		width: 50px;
+		height: 50px;
+		face: KeyFace.light;
+		has-icon: true;
+		icon: @image-url("../../../assets/icons/actions/24/skip-backward.svg");
+		icon-tinted: true;
+		icon-color: #2b3238;
+		icon-size: 26px;
+		all-corners: true;
+		radius: 14px;
+		clicked => { root.previous(); }
+	}
+	KeyStrip {
+		x: (root.width - 168px) / 2;
+		y: 8px;
+		width: 168px;
+		height: 50px;
+		icon-color: #2b3238;
+		keys: [
+			{
+				label: "",
+				icon: @image-url("../../../assets/icons/actions/24/object-rotate-right.svg"),
+				has-icon: true,
+				icon-size: 30px,
+				label-size: UiTheme.font-title,
+			},
+			{
+				label: "",
+				icon: @image-url("../../../assets/icons/actions/24/go-bottom.svg"),
+				has-icon: true,
+				icon-size: 30px,
+				label-size: UiTheme.font-title,
+			},
+		];
+		clicked(index) => {
+			if (index == 0) { root.rotated(); } else { root.moved(); }
+		}
+	}
+	Key {
+		x: root.width - 60px;
+		y: 8px;
+		width: 50px;
+		height: 50px;
+		face: KeyFace.light;
+		has-icon: true;
+		icon: @image-url("../../../assets/icons/actions/24/skip-forward.svg");
+		icon-tinted: true;
+		icon-color: #2b3238;
+		icon-size: 26px;
+		all-corners: true;
+		radius: 14px;
+		clicked => { root.next(); }
+	}
+
+	// Row 2: a static magnifier, the zoom slider, and the flush −/+ keys.
+	InkIcon {
+		x: 14px;
+		y: 71px;
+		width: 26px;
+		height: 26px;
+		source: @image-url("../../../assets/icons/actions/24/zoom.svg");
+		ink: #4a5b68;
+	}
+
+	Slider {
+		x: 50px;
+		y: 66px;
+		width: root.width - 50px - 100px;
+		height: 36px;
+		value: root.zoom;
+		minimum: 100;
+		maximum: 400;
+		changed(value) => { root.zoomed(value); }
+	}
+
+	KeyStrip {
+		x: root.width - 100px;
+		y: 66px;
+		width: 88px;
+		height: 36px;
+		corner-radius: 10px;
+		keys: [
+			{
+				label: "−",
+				icon: @image-url("../../../assets/icons/actions/24/zoom.svg"),
+				has-icon: false,
+				icon-size: 0px,
+				label-size: UiTheme.font-title,
+			},
+			{
+				label: "+",
+				icon: @image-url("../../../assets/icons/actions/24/zoom.svg"),
+				has-icon: false,
+				icon-size: 0px,
+				label-size: UiTheme.font-title,
+			},
+		];
+		clicked(index) => {
+			if (index == 0) { root.zoomed-out(); } else { root.zoomed-in(); }
+		}
+	}
+}

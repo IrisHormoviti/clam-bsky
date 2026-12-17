@@ -1,0 +1,14 @@
+[package]
+name = "clam-input"
+version = "0.1.0"
+edition = "2024"
+description = "ClamOS shared gamepad input: the merged pad and the pad handover"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "clam_input"
+path = "src/lib.rs"
+
+[dependencies]
+libc = "0.2"
+rustix = { version = "1", features = ["fs"] }

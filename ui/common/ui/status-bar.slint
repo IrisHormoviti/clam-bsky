@@ -1,0 +1,123 @@
+// The top screen's status strip.
+
+import { UiTheme } from "theme.slint";
+import { InkIcon } from "../hishell-toolkit/ui/icon.slint";
+
+// The session's status values. The shell keeps this global fed on every
+// surface that shows the strip — its own top panel and any applet surface
+// that mounts one — so an applet shows the live clock, battery and radio
+// without reading a single file itself.
+export global UiStatus {
+	in-out property <string> clock: "12:00";
+	in-out property <string> date;
+	in-out property <int> battery: 100;
+	in-out property <bool> charging: false;
+	in-out property <bool> wifi: true;
+	in-out property <bool> hotspot: false;
+}
+
+export component StatusBar inherits Rectangle {
+	in property <string> clock: UiStatus.clock;
+	in property <string> date: UiStatus.date;
+	in property <int> battery: UiStatus.battery;
+	in property <bool> charging: UiStatus.charging;
+	in property <bool> wifi: UiStatus.wifi;
+	in property <bool> hotspot: UiStatus.hotspot;
+	// The colour behind the strip: the wallpaper normally, the suspended card
+	// while one is behind the panel. The ink is chosen from its luminance, so
+	// the clock and icons stay readable on either.
+	in property <color> backdrop: #f6f5f2;
+
+	height: 30px;
+
+	private property <float> backdrop-lightness:
+		(0.299 * root.backdrop.red + 0.587 * root.backdrop.green + 0.114 * root.backdrop.blue) / 255.0;
+	private property <color> ink: root.backdrop-lightness < 0.55 ? UiTheme.ink-on-dark : UiTheme.ink;
+	animate ink { duration: UiTheme.bar-motion; easing: ease-in-out; }
+	private property <color> quiet-ink: root.ink.transparentize(0.45);
+
+	signal := Rectangle {
+		x: 12px;
+		y: (root.height - self.height) / 2;
+		width: 21px;
+		height: 17px;
+
+		if !root.hotspot: InkIcon {
+			width: parent.width;
+			height: parent.height;
+			source: @image-url("../../../assets/icons/status/24/network-wireless-0.svg");
+			ink: root.wifi ? root.ink : root.quiet-ink;
+		}
+		if root.hotspot: InkIcon {
+			width: parent.width;
+			height: parent.height;
+			source: @image-url("../../../assets/icons/status/24/network-wireless-hotspot.svg");
+			ink: UiTheme.accent;
+		}
+		if root.wifi && !root.hotspot: InkIcon {
+			width: parent.width;
+			height: parent.height;
+			source: @image-url("../../../assets/icons/status/24/network-wireless-100.svg");
+			ink: UiTheme.accent;
+		}
+	}
+
+	clock-text := Text {
+		x: 0;
+		y: 0;
+		width: root.width;
+		height: root.height;
+		text: root.date == "" ? root.clock : root.date + " " + root.clock;
+		color: root.ink;
+		font-size: UiTheme.font-large;
+		font-weight: 600;
+		horizontal-alignment: center;
+		vertical-alignment: center;
+	}
+
+	// The level keeps its state colour; the shell over it follows the ink.
+	battery := Rectangle {
+		x: root.width - 14px - 24px;
+		y: (root.height - self.height) / 2;
+		width: 24px;
+		height: 24px;
+
+		if root.battery > 5 && root.battery < 20: Image {
+			width: parent.width;
+			height: parent.height;
+			source: @image-url("../../../assets/icons/status/24/battery-low.svg");
+			image-fit: contain;
+		}
+		if root.battery >= 20: InkIcon {
+			width: parent.width;
+			height: parent.height;
+			source: root.battery < 40
+				? @image-url("../../../assets/icons/status/24/battery-caution.svg")
+				: root.battery < 90
+					? @image-url("../../../assets/icons/status/24/battery-good.svg")
+					: @image-url("../../../assets/icons/status/24/battery-full.svg");
+			ink: root.ink;
+		}
+		InkIcon {
+			width: parent.width;
+			height: parent.height;
+			source: @image-url("../../../assets/icons/status/24/battery-shell.svg");
+			ink: root.ink;
+			detail: @image-url("../../../assets/icons/status/24/battery-charging.svg");
+			has-detail: root.charging;
+		}
+	}
+
+	battery-text := Text {
+		x: battery.x - 6px - self.preferred-width;
+		y: 0;
+		width: self.preferred-width;
+		height: root.height;
+		text: "\{root.battery}%";
+		color: root.ink;
+		font-size: UiTheme.font-body;
+		font-weight: 600;
+		horizontal-alignment: right;
+		vertical-alignment: center;
+	}
+}

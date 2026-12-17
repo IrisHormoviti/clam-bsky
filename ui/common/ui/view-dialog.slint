@@ -1,0 +1,557 @@
+// The view settings sheet.
+
+import { UiTheme } from "theme.slint";
+import { UiSound } from "sound.slint";
+import { CornerBand, SegmentGroup, Slider } from "controls.slint";
+import { FocusRing } from "focus.slint";
+import { SheetBackdrop } from "../hishell-toolkit/ui/sheet.slint";
+import { ClamScroll } from "scroll.slint";
+
+// A labelled section inside the settings panel, with a small monochrome icon
+// in front.
+component SettingLabel inherits Rectangle {
+	in property <string> title;
+	in property <image> icon;
+	height: UiTheme.font-large + 4px;
+	background: transparent;
+
+	Image {
+		x: 0px;
+		y: 3px;
+		width: 16px;
+		height: 16px;
+		source: root.icon;
+		image-fit: contain;
+	}
+	Text {
+		x: 22px;
+		y: 0px;
+		height: parent.height;
+		text: root.title;
+		color: UiTheme.dialog-ink;
+		font-size: UiTheme.font-large;
+		font-weight: 500;
+		vertical-alignment: center;
+	}
+}
+
+// The view settings sheet: a near-white card over the dimmed grid, a titled
+// header, a scrollable settings body and a close key flush with the corner.
+export component ViewDialog inherits Rectangle {
+	in-out property <bool> open: false;
+	in-out property <bool> list: false;
+	in-out property <int> lines: 4;
+	in-out property <int> sort: 0;
+	in-out property <bool> labels: true;
+	in-out property <bool> labels-beside: false;
+	in-out property <bool> scroll-horizontal: false;
+	in-out property <bool> center-focus: true;
+	in-out property <int> cursor: 0;
+	in-out property <bool> cursor-visible: false;
+	callback option-changed(string, int);
+	callback closed();
+
+	changed open => {
+		if (root.open) {
+			root.cursor = 0;
+			seg-layout.sync-focus();
+			slider-lines.editing = false;
+			root.cursor-visible = false;
+			view.scroll_to(0px);
+		}
+	}
+
+	function sync-row-focus(id: int) {
+		if (id == 0) { seg-layout.sync-focus(); }
+		else if (id == 2) { seg-scroll.sync-focus(); }
+		else if (id == 3) { seg-sort.sync-focus(); }
+		else if (id == 4) { seg-labels.sync-focus(); }
+		else if (id == 5) { seg-beside.sync-focus(); }
+		else if (id == 6) { seg-center.sync-focus(); }
+	}
+
+	function row-visible(id: int) -> bool {
+		if (id == 0 || id == 3 || id == 6 || id == 7) { return true; }
+		if (id == 1 || id == 2 || id == 4) { return !root.list; }
+		if (id == 5) { return !root.list && root.labels; }
+		return false;
+	}
+
+	function next-row(from: int, dir: int) -> int {
+		if (dir > 0) {
+			if (from < 1 && root.row-visible(1)) { return 1; }
+			if (from < 2 && root.row-visible(2)) { return 2; }
+			if (from < 3 && root.row-visible(3)) { return 3; }
+			if (from < 4 && root.row-visible(4)) { return 4; }
+			if (from < 5 && root.row-visible(5)) { return 5; }
+			if (from < 6 && root.row-visible(6)) { return 6; }
+			if (from < 7 && root.row-visible(7)) { return 7; }
+			return from;
+		}
+		if (from > 6 && root.row-visible(6)) { return 6; }
+		if (from > 5 && root.row-visible(5)) { return 5; }
+		if (from > 4 && root.row-visible(4)) { return 4; }
+		if (from > 3 && root.row-visible(3)) { return 3; }
+		if (from > 2 && root.row-visible(2)) { return 2; }
+		if (from > 1 && root.row-visible(1)) { return 1; }
+		if (from > 0 && root.row-visible(0)) { return 0; }
+		return from;
+	}
+
+	function row-y(id: int) -> length {
+		if (id == 0) { return seg-layout.y; }
+		if (id == 1) { return slider-lines.y; }
+		if (id == 2) { return seg-scroll.y; }
+		if (id == 3) { return seg-sort.y; }
+		if (id == 4) { return seg-labels.y; }
+		if (id == 5) { return seg-beside.y; }
+		return seg-center.y;
+	}
+
+	function row-height(id: int) -> length {
+		return id == 1 ? slider-lines.height : seg-layout.height;
+	}
+
+	function ensure-visible(id: int) {
+		if (id == 7) { return; }
+		let top = max(0px, root.row-y(id) - 28px);
+		let bottom = root.row-y(id) + root.row-height(id) + 12px;
+		if (top < view.scroll) {
+			view.glide_to(top);
+		} else if (bottom > view.scroll + view.height) {
+			view.glide_to(bottom - view.height);
+		}
+	}
+
+	public function view-key(key: string) -> string {
+		if (!root.row-visible(root.cursor)) {
+			root.cursor = 0;
+			root.sync-row-focus(0);
+			slider-lines.editing = false;
+		}
+		if (key == "back") {
+			if (slider-lines.editing) {
+				slider-lines.exit-editing();
+				return "";
+			}
+			return "close";
+		}
+		if (key == "up") {
+			slider-lines.editing = false;
+			let next = root.next-row(root.cursor, -1);
+			if (next != root.cursor || !root.cursor-visible) {
+				root.cursor = next;
+				root.sync-row-focus(next);
+				root.cursor-visible = true;
+				root.ensure-visible(next);
+				UiSound.play("item-focus");
+			}
+			return "";
+		}
+		if (key == "down") {
+			slider-lines.editing = false;
+			let next = root.next-row(root.cursor, 1);
+			if (next != root.cursor || !root.cursor-visible) {
+				root.cursor = next;
+				root.sync-row-focus(next);
+				root.cursor-visible = true;
+				root.ensure-visible(next);
+				UiSound.play("item-focus");
+			}
+			return "";
+		}
+		if (key == "left" || key == "right") {
+			root.cursor-visible = true;
+			let delta = key == "right" ? 1 : -1;
+			if (root.cursor == 1) {
+				if (slider-lines.editing) {
+					let next = slider-lines.step(delta);
+					if (next != root.lines) {
+						return "lines:" + next;
+					}
+				}
+				return "";
+			}
+			if (root.cursor == 0) { seg-layout.move-focus(delta); }
+			else if (root.cursor == 2) { seg-scroll.move-focus(delta); }
+			else if (root.cursor == 3) { seg-sort.move-focus(delta); }
+			else if (root.cursor == 4) { seg-labels.move-focus(delta); }
+			else if (root.cursor == 5) { seg-beside.move-focus(delta); }
+			else if (root.cursor == 6) { seg-center.move-focus(delta); }
+			return "";
+		}
+		if (key == "activate") {
+			root.cursor-visible = true;
+			if (root.cursor == 7) { return "close"; }
+			if (root.cursor == 1) {
+				slider-lines.toggle-editing();
+				return "";
+			}
+			if (root.cursor == 0) { return "layout:" + seg-layout.activate-focused(); }
+			if (root.cursor == 2) { return "scroll:" + seg-scroll.activate-focused(); }
+			if (root.cursor == 3) { return "sort:" + seg-sort.activate-focused(); }
+			if (root.cursor == 4) { return "labels:" + seg-labels.activate-focused(); }
+			if (root.cursor == 5) { return "beside:" + seg-beside.activate-focused(); }
+			if (root.cursor == 6) { return "center:" + seg-center.activate-focused(); }
+		}
+		return "";
+	}
+
+	// Fill the panel rather than a fixed design size, so the sheet fits any
+	// canvas the window produces.
+	width: 100%;
+	height: 100%;
+	visible: root.open || root.opacity > 0.01;
+	opacity: root.open ? 1 : 0;
+	background: transparent;
+
+	// The card rises a little as it fades in, instead of scaling from its
+	// centre.
+	property <length> card-lift: root.open ? 0px : 18px;
+
+	animate opacity { duration: UiTheme.dialog-motion; easing: ease-out; }
+	animate card-lift { duration: UiTheme.dialog-motion; easing: ease-out; }
+
+	// Dim the grid, the dock row and the action bar behind the sheet.
+	SheetBackdrop {
+		open: root.open;
+		tint: #07131f;
+		strength: 0.4;
+		dismissed => { root.closed(); }
+	}
+
+	Rectangle {
+		x: card.x;
+		y: card.y;
+		width: card.width;
+		height: card.height;
+		background: UiTheme.dialog-panel-top;
+		drop-shadow-blur: 18px;
+		drop-shadow-offset-y: 6px;
+		drop-shadow-color: #60000000;
+		cache-rendering-hint: true;
+	}
+
+	card := Rectangle {
+		x: 36px;
+		y: root.card-lift;
+		width: parent.width - 72px;
+		height: parent.height;
+		background: @linear-gradient(180deg, UiTheme.dialog-panel-top 0%, UiTheme.dialog-panel-bottom 100%);
+		border-width: 1px;
+		border-color: UiTheme.hairline;
+
+		property <length> section: 70px;
+		property <length> y-scroll: 84px + (root.list ? 0px : card.section);
+		property <length> y-sort: card.y-scroll + (root.list ? 0px : card.section);
+		property <length> y-labels: card.y-sort + card.section;
+		property <length> y-beside: card.y-labels + (root.list ? 0px : card.section);
+		property <length> y-center: card.y-beside + (root.list || !root.labels ? 0px : card.section);
+		property <length> body-height: card.y-center + 80px;
+
+		// Inner top bevel highlight.
+		Rectangle {
+			x: 1px;
+			y: 1px;
+			width: parent.width - 2px;
+			height: 1px;
+			background: UiTheme.dialog-key-rim;
+		}
+
+		// Swallow taps on the card's own background so they do not reach the
+		// scrim behind it and close the sheet.
+		TouchArea {}
+
+		// Header.
+		Rectangle {
+			x: 0px;
+			y: 0px;
+			width: parent.width;
+			height: 50px;
+			background: @linear-gradient(180deg, UiTheme.dialog-header-top 0%, UiTheme.dialog-header-bottom 100%);
+		}
+		Text {
+			x: 16px;
+			y: 0px;
+			width: parent.width - 32px;
+			height: 50px;
+			text: "View Settings";
+			color: UiTheme.dialog-ink;
+			font-size: UiTheme.font-title;
+			font-weight: 600;
+			horizontal-alignment: center;
+			vertical-alignment: center;
+		}
+		Rectangle {
+			x: 0px;
+			y: 49px;
+			width: parent.width;
+			height: 1px;
+			background: UiTheme.dialog-key-rim;
+		}
+		Rectangle {
+			x: 0px;
+			y: 50px;
+			width: parent.width;
+			height: 1px;
+			background: UiTheme.hairline;
+		}
+
+		// The settings body has the system dialog's fine vertical stripe.
+		Image {
+			x: 0px;
+			y: 51px;
+			width: card.width;
+			height: card.height - 51px;
+			source: @image-url("assets/dialog-stripes.svg");
+			horizontal-tiling: repeat;
+			vertical-tiling: repeat;
+		}
+
+		// The settings body scrolls; the scrollbar sits on the card's right
+		// edge.
+		view := ClamScroll {
+			x: 0px;
+			y: 51px;
+			width: card.width;
+			height: card.height - 51px;
+			// The body draws behind the floating corner key; the extra 52px keeps
+			// the end of the scroll 8px above it.
+			content-height: card.body-height + 52px;
+			step: 44px;
+			interactive: root.open;
+
+			body := Rectangle {
+				width: parent.width - 20px;
+				height: card.body-height;
+				background: transparent;
+
+				SettingLabel {
+					x: 24px;
+					y: 14px;
+					width: body.width - 48px;
+					title: "Layout";
+					icon: @image-url("../../../assets/icons/actions/24/view-grid.svg");
+				}
+				seg-layout := SegmentGroup {
+					x: 24px;
+					y: 38px;
+					width: body.width - 48px;
+					options: ["Grid", "List"];
+					current: root.list ? 1 : 0;
+					selected(index) => { root.option-changed("layout", index); }
+					vertical-drag(dy) => { view.drag_scroll(dy); }
+					vertical-drag-end() => { view.end_drag_scroll(); }
+				}
+
+				if !root.list: SettingLabel {
+					x: 24px;
+					y: 84px;
+					width: body.width - 48px;
+					title: "Grid Size";
+					icon: @image-url("../../../assets/icons/actions/24/display-brightness.svg");
+				}
+				if !root.list: Text {
+					x: body.width - 62px;
+					y: 84px;
+					width: 38px;
+					height: 22px;
+					text: "" + root.lines;
+					color: UiTheme.dialog-muted;
+					font-size: UiTheme.font-large;
+					font-weight: 600;
+					horizontal-alignment: right;
+					vertical-alignment: center;
+				}
+				slider-lines := Slider {
+					visible: !root.list;
+					x: 24px;
+					y: 108px;
+					width: body.width - 48px;
+					value: root.lines;
+					changed(value) => { root.option-changed("lines", value); }
+					vertical-drag(dy) => { view.drag_scroll(dy); }
+					vertical-drag-end() => { view.end_drag_scroll(); }
+				}
+
+				if !root.list: SettingLabel {
+					x: 24px;
+					y: card.y-scroll;
+					width: body.width - 48px;
+					title: "Scroll Direction";
+					icon: @image-url("../../../assets/icons/actions/24/pan-up.svg");
+				}
+				seg-scroll := SegmentGroup {
+					visible: !root.list;
+					x: 24px;
+					y: card.y-scroll + 24px;
+					width: body.width - 48px;
+					options: ["Vertical", "Horizontal"];
+					current: root.scroll-horizontal ? 1 : 0;
+					selected(index) => { root.option-changed("scroll", index); }
+					vertical-drag(dy) => { view.drag_scroll(dy); }
+					vertical-drag-end() => { view.end_drag_scroll(); }
+				}
+
+				SettingLabel {
+					x: 24px;
+					y: card.y-sort;
+					width: body.width - 48px;
+					title: "Sort By";
+					icon: @image-url("../../../assets/icons/actions/24/view-sort.svg");
+				}
+				// Free placement is a grid concept; a list keeps the three
+				// ordered sorts so its rows never jump to a stored cell.
+				seg-sort := SegmentGroup {
+					x: 24px;
+					y: card.y-sort + 24px;
+					width: body.width - 48px;
+					options: root.list
+						? ["Name", "Newest", "Oldest"]
+						: ["Name", "Newest", "Oldest", "Free"];
+					current: min(max(root.sort, 0), root.list ? 2 : 3);
+					selected(index) => { root.option-changed("sort", index); }
+					vertical-drag(dy) => { view.drag_scroll(dy); }
+					vertical-drag-end() => { view.end_drag_scroll(); }
+				}
+
+				if !root.list: SettingLabel {
+					x: 24px;
+					y: card.y-labels;
+					width: body.width - 48px;
+					title: "Show Labels";
+					icon: @image-url("../../../assets/icons/actions/24/view-labels.svg");
+				}
+				seg-labels := SegmentGroup {
+					visible: !root.list;
+					x: 24px;
+					y: card.y-labels + 24px;
+					width: body.width - 48px;
+					options: ["OFF", "ON"];
+					current: root.labels ? 1 : 0;
+					selected(index) => { root.option-changed("labels", index); }
+					vertical-drag(dy) => { view.drag_scroll(dy); }
+					vertical-drag-end() => { view.end_drag_scroll(); }
+				}
+
+				if !root.list && root.labels: SettingLabel {
+					x: 24px;
+					y: card.y-beside;
+					width: body.width - 48px;
+					title: "Labels Beside Icons";
+					icon: @image-url("../../../assets/icons/actions/24/view-labels.svg");
+				}
+				seg-beside := SegmentGroup {
+					visible: !root.list && root.labels;
+					x: 24px;
+					y: card.y-beside + 24px;
+					width: body.width - 48px;
+					options: ["OFF", "ON"];
+					current: root.labels-beside ? 1 : 0;
+					selected(index) => { root.option-changed("beside", index); }
+					vertical-drag(dy) => { view.drag_scroll(dy); }
+					vertical-drag-end() => { view.end_drag_scroll(); }
+				}
+
+				SettingLabel {
+					x: 24px;
+					y: card.y-center;
+					width: body.width - 48px;
+					title: "Centre Focus";
+					icon: @image-url("../../../assets/icons/actions/24/focus-tl.svg");
+				}
+				seg-center := SegmentGroup {
+					x: 24px;
+					y: card.y-center + 24px;
+					width: body.width - 48px;
+					options: ["OFF", "ON"];
+					current: root.center-focus ? 1 : 0;
+					selected(index) => { root.option-changed("center", index); }
+					vertical-drag(dy) => { view.drag_scroll(dy); }
+					vertical-drag-end() => { view.end_drag_scroll(); }
+				}
+
+			}
+		}
+
+		// The settings panel's scrollbar: a grey groove with a white rounded
+		// handle and a grip line in the middle.
+		scroll-track := Rectangle {
+			x: parent.width - 26px;
+			y: 58px;
+			width: 16px;
+			height: parent.height - 70px;
+			border-radius: 8px;
+			background: @linear-gradient(180deg, UiTheme.scroll-track 0%, UiTheme.dialog-groove-top 100%);
+			border-width: 1px;
+			border-color: UiTheme.hairline;
+
+			property <length> thumb-height: clamp(
+				self.height * view.height / max(view.content-height, 1px),
+				44px,
+				132px,
+			);
+			property <float> ratio: clamp(view.scroll / max(view.max-scroll, 1px), 0, 1);
+
+			thumb := Rectangle {
+				x: 1px;
+				y: (parent.height - parent.thumb-height) * parent.ratio;
+				width: parent.width - 2px;
+				height: parent.thumb-height;
+				border-radius: 7px;
+				background: @linear-gradient(180deg, UiTheme.scroll-thumb-top 0%, UiTheme.scroll-thumb-bottom 100%);
+				border-width: 1px;
+				border-color: UiTheme.scroll-thumb-edge;
+				visible: view.max-scroll > 1px;
+
+				// The finger grip.
+				Rectangle {
+					x: (parent.width - 7px) / 2;
+					y: (parent.height - 2px) / 2;
+					width: 7px;
+					height: 2px;
+					border-radius: 1px;
+					background: UiTheme.dialog-muted;
+				}
+			}
+		}
+	}
+
+	// Flush with the screen's bottom-left corner, independent of the card lift.
+	close-band := CornerBand {
+		x: 0px;
+		y: root.height - self.height;
+		label: "Close";
+		clicked => { root.closed(); }
+	}
+
+	FocusRing {
+		property <int> active: root.row-visible(root.cursor) ? root.cursor : 0;
+		x: active == 7 ? close-band.x
+			: active == 1 ? (card.x + slider-lines.x)
+			: active == 0 ? (card.x + seg-layout.x + seg-layout.focus-x())
+			: active == 2 ? (card.x + seg-scroll.x + seg-scroll.focus-x())
+			: active == 3 ? (card.x + seg-sort.x + seg-sort.focus-x())
+			: active == 4 ? (card.x + seg-labels.x + seg-labels.focus-x())
+			: active == 5 ? (card.x + seg-beside.x + seg-beside.focus-x())
+			: (card.x + seg-center.x + seg-center.focus-x());
+		y: active == 7 ? close-band.y
+			: active == 1 ? (card.y + 51px + slider-lines.y - view.scroll)
+			: (card.y + 51px + root.row-y(active) - view.scroll + seg-layout.focus-y());
+		width: active == 7 ? close-band.width
+			: active == 1 ? slider-lines.width
+			: active == 0 ? seg-layout.focus-width()
+			: active == 2 ? seg-scroll.focus-width()
+			: active == 3 ? seg-sort.focus-width()
+			: active == 4 ? seg-labels.focus-width()
+			: active == 5 ? seg-beside.focus-width()
+			: seg-center.focus-width();
+		height: active == 7 ? close-band.height
+			: active == 1 ? slider-lines.height
+			: seg-layout.focus-height();
+		shown: root.open && root.cursor-visible && (active == 7 || (
+			root.row-y(active) - view.scroll >= -4px
+			&& root.row-y(active) - view.scroll + self.height <= view.height + 4px
+		));
+	}
+}

@@ -1,0 +1,412 @@
+// The action bar, its edit key and the expandable pencil sheet.
+
+import { ActionButton } from "../hishell-toolkit/ui/theme.slint";
+import { ExpandableSheet } from "../hishell-toolkit/ui/sheet.slint";
+import { UiTheme } from "theme.slint";
+import { UiSound } from "sound.slint";
+import { Key, KeyFace } from "controls.slint";
+import { InkIcon } from "../hishell-toolkit/ui/icon.slint";
+import { ImageMenu } from "image-viewer.slint";
+
+// The action bar's pencil key: the shared light face, with its label to the
+// right of the glyph.
+component EditKey inherits Rectangle {
+	in property <string> id;
+	in property <string> title;
+	in property <image> icon;
+	callback activated(string);
+
+	Key {
+		width: parent.width;
+		height: parent.height;
+		face: KeyFace.light;
+		radius: 9px;
+		all-corners: true;
+		has-icon: true;
+		icon-tinted: true;
+		icon: root.icon;
+		icon-size: 22px;
+		icon-color: UiTheme.dialog-ink;
+		label: root.title;
+		label-size: UiTheme.font-body;
+		label-color: UiTheme.dialog-ink;
+		strong: true;
+		spacing: 6px;
+		align-start: true;
+		clicked => { root.activated(root.id); }
+	}
+}
+
+// The action bar: one flat light key spanning the panel, split into equal
+// touch cells by a hairline. The labels are large and dark, as on the HOME
+// Menu's bottom edge, and the selected cell gets a soft raised plate.
+//
+// The bar also owns the expandable edit sheet. The sheet mechanism (backdrop,
+// input capture) is the toolkit's ExpandableSheet; this skin supplies the bar,
+// the pencil key and the item sheet.
+export component ActionBar inherits ExpandableSheet {
+	in property <[ActionButton]> actions;
+	in-out property <int> current: 0;
+	in-out property <length> nudge: 0px;
+	in property <bool> edit-open: false;
+	in property <bool> edit-available: false;
+	in property <string> edit-title;
+	in property <string> edit-filename;
+	in property <bool> edit-different-name;
+	in property <image> edit-icon;
+	in property <bool> edit-has-icon;
+	// The applet UI in the sheet. The bar owns the backdrop, the card and the
+	// key; the applet component fills the body and draws whatever it wants.
+	in property <component-factory> sheet-content;
+	in property <bool> sheet-open: false;
+	in property <length> sheet-height: 0px;
+	// The Home Menu's image view menu, drawn in the same sheet. The shell
+	// owns the view; this part only lays out the controls.
+	in property <bool> image-open: false;
+	in property <int> image-zoom: 100;
+	callback image-previous();
+	callback image-next();
+	callback image-rotated();
+	callback image-moved();
+	callback image-zoomed(int);
+	callback image-zoomed-in();
+	callback image-zoomed-out();
+	// The action cell that owns the sheet. It shows the menu-open state, the
+	// same way the pencil does for the edit menu.
+	in property <string> sheet-action;
+	callback activated(string);
+	callback page-left();
+	callback page-right();
+	callback edit-clicked();
+	callback edit-dismissed();
+	callback edit-activated(string);
+	callback rename-requested();
+
+	collapsed-height: UiTheme.bottom-bar-height;
+	// The edit sheet, an applet sheet and the image menu share the same
+	// mechanism, so only one can be open at a time and the bar grows to
+	// whichever is showing.
+	expanded: root.edit-open || root.sheet-open || root.image-open;
+	expanded-height: root.image-open
+		? min(root.collapsed-height + 112px, root.height)
+		: root.sheet-open
+			? min(root.sheet-height + root.collapsed-height, root.height)
+			: UiTheme.edit-bar-height;
+
+	property <length> lead: root.edit-available ? root.collapsed-height : 0px;
+	property <int> action-count: max(root.actions.length, 1);
+	property <length> action-width: (root.width - root.lead) / root.action-count;
+
+	animate nudge { duration: 140ms; easing: ease-out; }
+
+	bar := Rectangle {
+			x: 0;
+			y: 0;
+			width: parent.width;
+			height: root.collapsed-height;
+			border-top-left-radius: 10px;
+			border-top-right-radius: 10px;
+			background: @linear-gradient(180deg, UiTheme.bar 0%, UiTheme.sky-bottom 100%);
+
+
+			// The edit key sits at the left edge, outside the equal action
+			// cells, the way the entry sketch puts it.
+			if root.edit-available: Rectangle {
+				x: 0;
+				y: 2px;
+				width: root.collapsed-height;
+				height: bar.height - 2px;
+				border-top-left-radius: 8px;
+				property <bool> down: pencil-touch.pressed || root.edit-open;
+				background: down
+					? @linear-gradient(180deg, UiTheme.dialog-key-pressed-top 0%, UiTheme.dialog-key-pressed-bottom 100%)
+					: @linear-gradient(180deg, UiTheme.dialog-key-top 0%, UiTheme.dialog-key-bottom 100%);
+				border-width: 1px;
+				border-color: UiTheme.hairline;
+
+				if down: Rectangle {
+					x: 1px;
+					y: 1px;
+					width: parent.width - 2px;
+					height: 4px;
+					border-radius: 4px;
+					background: @linear-gradient(180deg, #0000003a 0%, #00000000 100%);
+				}
+
+				InkIcon {
+					x: (parent.width - 24px) / 2;
+					y: (parent.height - 24px) / 2 + (down ? 1px : 0px);
+					width: 24px;
+					height: 24px;
+					source: @image-url("../../../assets/icons/actions/24/document-edit.svg");
+					ink: UiTheme.dialog-ink;
+				}
+				pencil-touch := TouchArea {
+					pointer-event(event) => {
+						if (event.kind == PointerEventKind.down) {
+							UiSound.play("button-pressed");
+						} else if (event.kind == PointerEventKind.up
+							|| event.kind == PointerEventKind.cancel) {
+							UiSound.play("button-released");
+						}
+					}
+					clicked => { root.edit-clicked(); }
+				}
+			}
+
+			for action[i] in root.actions: bar-button := Rectangle {
+				visible: action.visible;
+				x: root.lead + root.action-width * i + root.nudge * 0.25;
+				y: 2px;
+				width: root.action-width;
+				height: bar.height - 2px;
+				border-top-left-radius: (i == 0 && !root.edit-available) ? 10px : 0px;
+				border-top-right-radius: (i == root.actions.length - 1) ? 10px : 0px;
+				property <bool> menu-key: root.sheet-open && action.id == root.sheet-action;
+				background: (btn-touch.pressed || menu-key)
+					? @linear-gradient(180deg, UiTheme.dialog-key-pressed-top 0%, UiTheme.dialog-key-pressed-bottom 100%)
+					: (i == root.current
+						? @linear-gradient(180deg, UiTheme.dialog-key-top 0%, UiTheme.dialog-key-bottom 100%)
+						: transparent);
+				opacity: action.enabled ? 1 : 0.45;
+
+
+				// Pressed cells are shaded from the bottom and carry a top
+				// inner shadow, so the key reads as pushed into the bar.
+				if btn-touch.pressed || menu-key: Rectangle {
+					x: 1px;
+					y: 1px;
+					width: parent.width - 2px;
+					height: 4px;
+					border-radius: 4px;
+					background: @linear-gradient(180deg, #0000003a 0%, #00000000 100%);
+				}
+
+				if action.icon-only && action.icon.width > 0: Image {
+					x: (bar-button.width - 24px) / 2;
+					y: (bar-button.height - 24px) / 2 + (btn-touch.pressed ? 1px : 0px);
+					width: 24px;
+					height: 24px;
+					source: action.icon;
+					image-fit: contain;
+					image-rendering: pixelated;
+				}
+				if !action.icon-only: Text {
+					x: 6px;
+					y: 1px + (btn-touch.pressed ? 1px : 0px);
+					width: bar-button.width - 12px;
+					height: bar-button.height;
+					text: action.title;
+					color: UiTheme.dialog-key-pressed-bottom;
+					font-size: UiTheme.font-title;
+					font-weight: 600;
+					horizontal-alignment: center;
+					vertical-alignment: center;
+					overflow: elide;
+					wrap: no-wrap;
+				}
+				if !action.icon-only: Text {
+					x: 6px;
+					y: btn-touch.pressed ? 1px : 0px;
+					width: bar-button.width - 12px;
+					height: bar-button.height;
+					text: action.title;
+					color: UiTheme.ink;
+					font-size: UiTheme.font-title;
+					font-weight: 600;
+					horizontal-alignment: center;
+					vertical-alignment: center;
+					overflow: elide;
+					wrap: no-wrap;
+				}
+
+				btn-touch := TouchArea {
+					enabled: action.enabled;
+					pointer-event(event) => {
+						if (event.kind == PointerEventKind.down) {
+							UiSound.play("button-pressed");
+						} else if (event.kind == PointerEventKind.up
+							|| event.kind == PointerEventKind.cancel) {
+							UiSound.play("button-released");
+						}
+					}
+					clicked => { root.activated(action.id); }
+				}
+			}
+		}
+
+		// The sheet body revealed by the growing bar.
+		edit-body := Rectangle {
+			x: 0;
+			y: root.collapsed-height;
+			width: parent.width;
+			height: parent.height - root.collapsed-height;
+			background: @linear-gradient(180deg, UiTheme.panel 0%, UiTheme.sky-bottom 100%);
+
+
+			// The item line: icon, name and a rename pencil. Tapping the field
+			// asks the shell to start a rename.
+			if !root.sheet-open && !root.image-open: item-field := Rectangle {
+				x: 10px;
+				y: 8px;
+				width: edit-body.width - 20px;
+				height: 40px;
+				border-radius: 9px;
+				background: field-touch.pressed
+					? @linear-gradient(180deg, UiTheme.dialog-key-pressed-top 0%, UiTheme.dialog-key-pressed-bottom 100%)
+					: UiTheme.panel;
+				border-width: 1px;
+				border-color: field-touch.pressed ? UiTheme.dialog-key-edge : UiTheme.dialog-groove-bottom;
+
+				if field-touch.pressed: Rectangle {
+					x: 1px;
+					y: 1px;
+					width: parent.width - 2px;
+					height: 4px;
+					border-radius: 5px;
+					background: @linear-gradient(180deg, #00000035 0%, #00000000 100%);
+				}
+
+				if root.edit-has-icon: Image {
+					x: 6px;
+					y: 5px + (field-touch.pressed ? 1px : 0px);
+					width: 30px;
+					height: 30px;
+					source: root.edit-icon;
+					image-fit: contain;
+					image-rendering: pixelated;
+				}
+				// The display title and the on-disk filename are separate. The
+				// title is shown read-only; the editable value is the filename.
+				if root.edit-different-name: Text {
+					x: 44px;
+					y: 3px + (field-touch.pressed ? 1px : 0px);
+					width: parent.width - 74px;
+					height: 15px;
+					text: root.edit-title;
+					color: UiTheme.ink-muted;
+					font-size: UiTheme.font-caption;
+					vertical-alignment: center;
+					horizontal-alignment: left;
+					overflow: elide;
+					wrap: no-wrap;
+				}
+				Text {
+					x: 44px;
+					y: (root.edit-different-name ? 16px : 0px) + (field-touch.pressed ? 1px : 0px);
+					width: parent.width - 74px;
+					height: root.edit-different-name ? 22px : parent.height;
+					text: root.edit-filename;
+					color: UiTheme.ink;
+					font-size: root.edit-different-name ? UiTheme.font-body : UiTheme.font-large;
+					font-weight: 600;
+					vertical-alignment: center;
+					horizontal-alignment: left;
+					overflow: elide;
+					wrap: no-wrap;
+				}
+				InkIcon {
+					x: parent.width - 30px;
+					y: (parent.height - 20px) / 2 + (field-touch.pressed ? 1px : 0px);
+					width: 20px;
+					height: 20px;
+					source: @image-url("../../../assets/icons/actions/24/document-edit.svg");
+					ink: UiTheme.ink-muted;
+				}
+				field-touch := TouchArea {
+					pointer-event(event) => {
+						if (event.kind == PointerEventKind.down) {
+							UiSound.play("button-pressed");
+						} else if (event.kind == PointerEventKind.up
+							|| event.kind == PointerEventKind.cancel) {
+							UiSound.play("button-released");
+						}
+					}
+					clicked => { root.rename-requested(); }
+				}
+			}
+
+			// Duplicate / Open With / Trash, raised action keys.
+			// A layout keeps the three keys exactly equal and aligned.
+			if !root.sheet-open && !root.image-open: HorizontalLayout {
+				x: 10px;
+				y: 56px;
+				width: edit-body.width - 20px;
+				height: 38px;
+				spacing: 6px;
+				cross-axis-alignment: center;
+
+				EditKey {
+					horizontal-stretch: 1;
+					height: 38px;
+					id: "duplicate";
+					title: "Duplicate";
+					icon: @image-url("../../../assets/icons/actions/24/edit-copy.svg");
+					activated(id) => { root.edit-activated(id); }
+				}
+				EditKey {
+					horizontal-stretch: 1;
+					height: 38px;
+					id: "open-with";
+					title: "Open With";
+					icon: @image-url("../../../assets/icons/actions/24/document-open.svg");
+					activated(id) => { root.edit-activated(id); }
+				}
+				EditKey {
+					horizontal-stretch: 1;
+					height: 38px;
+					id: "trash";
+					title: "Trash";
+					icon: @image-url("../../../assets/icons/actions/24/user-trash.svg");
+					activated(id) => { root.edit-activated(id); }
+				}
+			}
+
+			// The applet's own UI. It stays mounted while the sheet is closed
+			// so its state survives, and is only shown while the sheet is open.
+			Rectangle {
+				x: 0;
+				y: 0;
+				width: parent.width;
+				height: parent.height;
+				background: transparent;
+				visible: root.sheet-open;
+
+				ComponentContainer {
+					x: 0;
+					y: 0;
+					width: parent.width;
+					height: parent.height;
+					component-factory: root.sheet-content;
+				}
+			}
+
+			// The image view's menu, in the same sheet.
+			if root.image-open: Rectangle {
+				x: 0;
+				y: 0;
+				width: parent.width;
+				height: parent.height;
+				background: @linear-gradient(180deg, UiTheme.panel 0%, UiTheme.sky-bottom 100%);
+
+				ImageMenu {
+					x: 0;
+					y: 0;
+					width: parent.width;
+					height: parent.height;
+					zoom: root.image-zoom;
+					previous => { root.image-previous(); }
+					next => { root.image-next(); }
+					rotated => { root.image-rotated(); }
+					moved => { root.image-moved(); }
+					zoomed(value) => { root.image-zoomed(value); }
+					zoomed-in => { root.image-zoomed-in(); }
+					zoomed-out => { root.image-zoomed-out(); }
+				}
+			}
+		}
+}
+
+// The top panel's status bar: a translucent white strip over the wallpaper,
+// with the connectivity cluster on the left and date/time plus battery
+// on the right.

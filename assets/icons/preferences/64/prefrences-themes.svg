@@ -1,0 +1,681 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="64mm"
+   height="64mm"
+   viewBox="0 0 64 64"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4.4 (dcaf3e7d9e, 2026-05-05)"
+   sodipodi:docname="prefrences-themes.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="true"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     inkscape:zoom="2.8130659"
+     inkscape:cx="73.051968"
+     inkscape:cy="127.79651"
+     inkscape:window-width="1837"
+     inkscape:window-height="1208"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="0"
+     inkscape:current-layer="svg1" />
+  <defs
+     id="defs1">
+    <linearGradient
+       id="linearGradient96"
+       inkscape:collect="always">
+      <stop
+         style="stop-color:#4b00d4;stop-opacity:1;"
+         offset="0"
+         id="stop96" />
+      <stop
+         style="stop-color:#d026ec;stop-opacity:1;"
+         offset="0.83289945"
+         id="stop98" />
+      <stop
+         style="stop-color:#aa4a23;stop-opacity:1;"
+         offset="1"
+         id="stop97" />
+    </linearGradient>
+    <linearGradient
+       id="linearGradient95"
+       inkscape:collect="always">
+      <stop
+         style="stop-color:#eaa100;stop-opacity:1;"
+         offset="0"
+         id="stop94" />
+      <stop
+         style="stop-color:#e7e700;stop-opacity:0.97997051;"
+         offset="1"
+         id="stop95" />
+    </linearGradient>
+    <linearGradient
+       id="linearGradient2"
+       inkscape:collect="always">
+      <stop
+         style="stop-color:#00eabb;stop-opacity:1;"
+         offset="0"
+         id="stop2" />
+      <stop
+         style="stop-color:#0080e7;stop-opacity:0.97997051;"
+         offset="1"
+         id="stop3" />
+    </linearGradient>
+    <linearGradient
+       inkscape:collect="always"
+       xlink:href="#linearGradient2"
+       id="linearGradient3"
+       x1="32"
+       y1="50.759766"
+       x2="32"
+       y2="7.9995952"
+       gradientUnits="userSpaceOnUse"
+       gradientTransform="matrix(0.92522252,0,0,0.88495156,5.6291202,6.9171507)" />
+    <linearGradient
+       inkscape:collect="always"
+       xlink:href="#linearGradient95"
+       id="linearGradient94"
+       gradientUnits="userSpaceOnUse"
+       gradientTransform="matrix(0.92522252,0,0,0.88495156,-8.4611722,6.898987)"
+       x1="32"
+       y1="50.759766"
+       x2="32"
+       y2="7.9995952" />
+    <radialGradient
+       inkscape:collect="always"
+       xlink:href="#linearGradient96"
+       id="radialGradient98"
+       cx="18.727381"
+       cy="29.41062"
+       fx="18.727381"
+       fy="29.41062"
+       r="10.776251"
+       gradientTransform="matrix(1.3834469,0.88387543,-1.6031392,2.5092428,39.081895,-58.221367)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       inkscape:collect="always"
+       xlink:href="#linearGradient2"
+       id="linearGradient4"
+       gradientUnits="userSpaceOnUse"
+       gradientTransform="matrix(0.92522252,0,0,0.88495156,5.6892204,7.9634473)"
+       x1="32"
+       y1="50.759766"
+       x2="32"
+       y2="7.9995952" />
+    <radialGradient
+       inkscape:collect="always"
+       xlink:href="#linearGradient96"
+       id="radialGradient4"
+       gradientUnits="userSpaceOnUse"
+       gradientTransform="matrix(1.3834469,0.88387543,-1.6031392,2.5092428,39.812849,-57.440546)"
+       cx="18.727381"
+       cy="29.41062"
+       fx="18.727381"
+       fy="29.41062"
+       r="10.776251" />
+  </defs>
+  <rect
+     style="paint-order:markers stroke fill;font-variation-settings:'opsz' 32, 'wght' 500;fill:url(#linearGradient4);stroke:#d7d7d7;stroke-width:3.57765;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1"
+     id="rect2"
+     width="37.712227"
+     height="24.241941"
+     x="16.440226"
+     y="21.842068"
+     ry="2.2852499"
+     transform="matrix(1.1114465,-0.12136906,0.12136906,1.1114465,-4.9619411,1.1760026)" />
+  <path
+     id="path95"
+     style="font-variation-settings:'opsz' 32, 'wght' 500;opacity:1;fill:url(#radialGradient4);fill-opacity:1;stroke:#d7d7d7;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+     d="m 18.641419,12.205066 c -3.712145,0.212402 -10.2608964,33.62692 -10.2608964,33.62692 0,0 2.3381594,-0.714751 3.8800194,-0.459309 1.541863,0.255441 4.467242,1.213982 4.467242,1.213982 0,0 5.784493,-33.560509 2.088818,-34.368157 -0.05775,-0.01262 -0.11626,-0.01681 -0.175183,-0.01344 z m -7.322035,34.263541 c -1.5003884,-0.02231 -3.9357489,0.317396 -5.1061466,1.696021 -1.7112236,2.015669 -1.6625518,5.355479 -0.8852173,7.882723 0.4998624,1.625136 1.7870711,3.136945 3.3196945,3.873148 1.9884194,0.955147 3.1116074,1.096733 5.2446404,0.534335 9.930633,-2.618325 10.998447,-5.705637 12.470556,-6.55774 0,0 -4.202684,0.925635 -6.294706,-0.576709 -5.469701,-1.914758 -0.05415,-4.472676 -7.641394,-6.733955 -0.210878,-0.06285 -0.607297,-0.110387 -1.107427,-0.117823 z"
+     sodipodi:nodetypes="sczcsssssssccss" />
+  <path
+     id="path1"
+     style="font-variation-settings:'opsz' 32, 'wght' 500;opacity:1;fill:#ffffff;fill-opacity:1;stroke:#ffffff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+     d="m 18.359254,10.700184 c -3.712145,0.212402 -10.2608968,33.62692 -10.2608968,33.62692 0,0 2.3381598,-0.714751 3.8800198,-0.459309 1.541863,0.255441 4.467242,1.213982 4.467242,1.213982 0,0 5.784493,-33.560509 2.088818,-34.368157 -0.05775,-0.01262 -0.11626,-0.01681 -0.175183,-0.01344 z m -7.322035,34.263541 c -1.5003888,-0.02231 -3.9357493,0.317396 -5.106147,1.696021 -1.7112236,2.015669 -1.6625518,5.355479 -0.8852173,7.882723 0.4998624,1.625136 1.7870711,3.136945 3.3196945,3.873148 1.9884198,0.955147 3.1116078,1.096733 5.2446408,0.534335 9.930633,-2.618325 10.998447,-5.705637 12.470556,-6.55774 0,0 -4.202684,0.925635 -6.294706,-0.576709 -5.469701,-1.914758 -0.05415,-4.472676 -7.641394,-6.733955 -0.210878,-0.06285 -0.607297,-0.110387 -1.107427,-0.117823 z"
+     sodipodi:nodetypes="sczcsssssssccss" />
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <g
+       id="g95"
+       transform="matrix(1.1180536,0,0,1.1180536,-4.961941,1.1760026)"
+       style="paint-order:markers stroke fill">
+      <g
+         id="g2"
+         style="paint-order:markers stroke fill">
+        <rect
+           style="font-variation-settings:'opsz' 32, 'wght' 500;fill:url(#linearGradient3);stroke:#ffffff;stroke-width:3.57764601;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+           id="rect1"
+           width="37.712227"
+           height="24.241941"
+           x="16.380127"
+           y="20.795771"
+           ry="2.2852499"
+           transform="rotate(-6.23196)" />
+        <g
+           id="g54"
+           transform="rotate(-6.23196,39.788453,-39.197233)"
+           style="opacity:0.576477;paint-order:markers stroke fill">
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="path3"
+             cx="15.673934"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle3"
+             cx="20.051405"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle4"
+             cx="24.447531"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle5"
+             cx="28.824997"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle6"
+             cx="33.174744"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle7"
+             cx="37.552216"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle8"
+             cx="41.948334"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle22"
+             cx="46.333569"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle23"
+             cx="15.673934"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle24"
+             cx="20.051405"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle25"
+             cx="24.447531"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle26"
+             cx="28.824997"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle27"
+             cx="33.174744"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle28"
+             cx="37.552216"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle29"
+             cx="41.948334"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle30"
+             cx="46.333569"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle31"
+             cx="15.673934"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle32"
+             cx="20.051405"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle33"
+             cx="24.447531"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle34"
+             cx="28.824997"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle35"
+             cx="33.174744"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle36"
+             cx="37.552216"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle37"
+             cx="41.948334"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle38"
+             cx="46.333569"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle39"
+             cx="15.673934"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle40"
+             cx="20.051405"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle41"
+             cx="24.447531"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle42"
+             cx="28.824997"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle43"
+             cx="33.174744"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle44"
+             cx="37.552216"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle45"
+             cx="41.948334"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle46"
+             cx="46.333569"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle47"
+             cx="15.673934"
+             cy="36.832592"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle48"
+             cx="20.051405"
+             cy="36.832592"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle49"
+             cx="24.447531"
+             cy="36.832592"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle50"
+             cx="28.824997"
+             cy="36.832592"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle51"
+             cx="33.174744"
+             cy="36.832592"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle52"
+             cx="37.552216"
+             cy="36.832592"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle53"
+             cx="41.948334"
+             cy="36.832592"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle54"
+             cx="46.333569"
+             cy="36.832592"
+             r="2.7179008" />
+        </g>
+      </g>
+      <g
+         id="g1"
+         style="paint-order:markers stroke fill">
+        <rect
+           style="font-variation-settings:'opsz' 32, 'wght' 500;fill:url(#linearGradient94);stroke:#ffffff;stroke-width:3.57764601;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+           id="rect54"
+           width="37.712227"
+           height="24.241941"
+           x="2.2898347"
+           y="20.777607"
+           ry="2.2852499"
+           transform="rotate(-25.824121)" />
+        <g
+           id="g94"
+           transform="rotate(-25.824121,14.920958,19.697278)"
+           style="opacity:0.576477;paint-order:markers stroke fill">
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle55"
+             cx="15.673934"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle56"
+             cx="20.051405"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle57"
+             cx="24.447531"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle58"
+             cx="28.824997"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle59"
+             cx="33.174744"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle60"
+             cx="37.552216"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle61"
+             cx="41.948334"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle62"
+             cx="46.333569"
+             cy="19.899242"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle63"
+             cx="15.673934"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle64"
+             cx="20.051405"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle65"
+             cx="24.447531"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle66"
+             cx="28.824997"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle67"
+             cx="33.174744"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle68"
+             cx="37.552216"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle69"
+             cx="41.948334"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle70"
+             cx="46.333569"
+             cy="24.13258"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle71"
+             cx="15.673934"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle72"
+             cx="20.051405"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle73"
+             cx="24.447531"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle74"
+             cx="28.824997"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle75"
+             cx="33.174744"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle76"
+             cx="37.552216"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle77"
+             cx="41.948334"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle78"
+             cx="46.333569"
+             cy="28.365917"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle79"
+             cx="15.673934"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle80"
+             cx="20.051405"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle81"
+             cx="24.447531"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle82"
+             cx="28.824997"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle83"
+             cx="33.174744"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle84"
+             cx="37.552216"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle85"
+             cx="41.948334"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle86"
+             cx="46.333569"
+             cy="32.599255"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle87"
+             cx="15.673934"
+             cy="36.832592"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle88"
+             cx="20.051405"
+             cy="36.832592"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle89"
+             cx="24.447531"
+             cy="36.832592"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle90"
+             cx="28.824997"
+             cy="36.832592"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle91"
+             cx="33.174744"
+             cy="36.832592"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle92"
+             cx="37.552216"
+             cy="36.832592"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle93"
+             cx="41.948334"
+             cy="36.832592"
+             r="2.7179008" />
+          <circle
+             style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#f9f9f9;fill-opacity:0.400707;stroke:none;stroke-width:4.20998;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+             id="circle94"
+             cx="46.333569"
+             cy="36.832592"
+             r="2.7179008" />
+        </g>
+      </g>
+    </g>
+    <path
+       id="path4"
+       style="font-variation-settings:'opsz' 32, 'wght' 500;opacity:1;fill:url(#radialGradient98);fill-opacity:1;stroke:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:markers stroke fill"
+       d="m 17.910465,11.424245 c -3.712145,0.212402 -10.2608975,33.62692 -10.2608975,33.62692 0,0 2.33816,-0.714751 3.8800205,-0.459309 1.541863,0.255441 4.467242,1.213982 4.467242,1.213982 0,0 5.784493,-33.560509 2.088818,-34.368157 -0.05775,-0.01262 -0.11626,-0.01681 -0.175183,-0.01344 z M 10.58843,45.687786 c -1.5003895,-0.02231 -3.93575,0.317396 -5.1061477,1.696021 -1.7112236,2.015669 -1.6625518,5.355479 -0.8852173,7.882723 0.4998624,1.625136 1.7870711,3.136945 3.3196945,3.873148 1.98842,0.955147 3.1116085,1.096733 5.2446415,0.534335 9.930633,-2.618325 10.998447,-5.705637 12.470556,-6.55774 0,0 -4.202684,0.925635 -6.294706,-0.576709 -5.469701,-1.914758 -0.05415,-4.472676 -7.641394,-6.733955 -0.210878,-0.06285 -0.607297,-0.110387 -1.107427,-0.117823 z"
+       sodipodi:nodetypes="sczcsssssssccss" />
+  </g>
+</svg>

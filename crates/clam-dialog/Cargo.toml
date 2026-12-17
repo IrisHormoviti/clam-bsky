@@ -1,0 +1,20 @@
+[package]
+name = "clam-dialog"
+version = "0.1.0"
+edition = "2024"
+description = "System dialog protocol and client for ClamOS"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "clam_dialog"
+path = "src/lib.rs"
+
+[[bin]]
+name = "clam-dialog"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+libc = "0.2"
+thiserror = "2.0"

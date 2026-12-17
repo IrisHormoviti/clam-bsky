@@ -1,0 +1,97 @@
+import { UiTheme } from "theme.slint";
+import { FocusRing } from "focus.slint";
+import { InkIcon } from "../hishell-toolkit/ui/icon.slint";
+import { UiSound } from "sound.slint";
+
+export component SegmentedNavigation inherits Rectangle {
+	in property <[string]> labels;
+	in property <[image]> icons;
+	in property <int> selected: 0;
+	in property <int> focus-index: 0;
+	in property <bool> focus-visible: false;
+	callback selected-changed(int);
+
+	height: 54px;
+	background: transparent;
+
+	Rectangle {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		border-top-left-radius: 14px;
+		border-top-right-radius: 14px;
+		border-bottom-left-radius: 0px;
+		border-bottom-right-radius: 0px;
+		border-width: 1px;
+		border-color: UiTheme.panel-border;
+		background: @linear-gradient(180deg, UiTheme.panel 0%, UiTheme.sky-bottom 100%);
+		drop-shadow-blur: 10px;
+		drop-shadow-offset-y: -2px;
+		drop-shadow-color: UiTheme.window-shadow;
+		cache-rendering-hint: true;
+	}
+
+	for label[i] in root.labels: Rectangle {
+		property <length> segment-width: (root.width - 8px) / max(root.labels.length, 1);
+		property <bool> active: root.selected == i;
+		x: 4px + i * self.segment-width;
+		y: 4px;
+		width: self.segment-width;
+		height: parent.height - 6px;
+		border-top-left-radius: 10px;
+		border-top-right-radius: 10px;
+		border-bottom-left-radius: 4px;
+		border-bottom-right-radius: 4px;
+		border-width: self.active ? 1px : 0px;
+		border-color: UiTheme.accent;
+		background: touch.pressed
+			? UiTheme.accent.darker(0.12)
+			: self.active
+				? @linear-gradient(180deg, UiTheme.accent.brighter(0.12) 0%, UiTheme.accent 100%)
+				: transparent;
+		animate background { duration: 140ms; easing: ease-out; }
+
+		if i < root.icons.length: InkIcon {
+			x: (parent.width - 20px) / 2;
+			y: 5px;
+			width: 20px;
+			height: 20px;
+			glyph-size: 20px;
+			source: root.icons[i];
+			ink: parent.active || touch.pressed ? UiTheme.accent-text : UiTheme.ink;
+		}
+
+		Text {
+			x: 4px;
+			y: i < root.icons.length ? 27px : 0px;
+			width: parent.width - 8px;
+			height: i < root.icons.length ? 16px : parent.height;
+			text: label;
+			font-size: i < root.icons.length ? UiTheme.font-micro : UiTheme.font-small;
+			font-weight: parent.active ? 700 : 500;
+			color: parent.active || touch.pressed ? UiTheme.accent-text : UiTheme.ink;
+			horizontal-alignment: center;
+			vertical-alignment: center;
+			overflow: elide;
+			animate color { duration: 140ms; easing: ease-out; }
+		}
+
+		if root.focus-visible && root.focus-index == i: FocusRing {
+			x: -2px;
+			y: -2px;
+			width: parent.width + 4px;
+			height: parent.height + 4px;
+			shown: true;
+		}
+
+		touch := TouchArea {
+			width: parent.width;
+			height: parent.height;
+			clicked => {
+				UiSound.play("button-released");
+				root.selected-changed(i);
+			}
+		}
+	}
+}

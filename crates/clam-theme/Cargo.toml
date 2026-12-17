@@ -1,0 +1,18 @@
+[package]
+name = "clam-theme"
+version = "0.1.0"
+edition = "2024"
+description = "ClamOS theme data tool: validate and apply data-only theme directories"
+license = "MIT"
+
+[[bin]]
+name = "clam-theme"
+path = "src/main.rs"
+
+[lib]
+name = "clam_theme"
+path = "src/lib.rs"
+
+[dependencies]
+clam-ini = { path = "../clam-ini" }
+serde_json = "1"

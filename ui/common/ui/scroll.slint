@@ -1,0 +1,404 @@
+// A scrolling viewport with phone-like motion.
+//
+// The gesture is owned here, not by Slint's `Flickable`: a phone holds an
+// overscroll under the finger and springs back only when the finger leaves,
+// and `Flickable` does not report the pointer state. One `TouchArea` behind the
+// content drags, flings and springs; the content is a plain rectangle moved by
+// `scroll` and `scroll-x`, so it can be a list, a dialog body or a document.
+//
+// The touch area sits *behind* the content: plain rows, labels and text do not
+// take pointer events and the area under them scrolls, while a real control
+// (a slider, a segment, the text editor's bar) keeps its own `TouchArea` above
+// it and wins. A surface whose rows are tappable reports them through `tapped`,
+// in content coordinates, instead of putting a `TouchArea` on every row.
+//
+// Past either end on either axis the content follows the finger through a
+// saturating pull: the first pixels track the finger, the rest lag, and the
+// pull never exceeds `overscroll`. Releasing starts the spring immediately, so
+// the band holds for exactly as long as the finger is down.
+//
+// The gesture locks to one axis once it passes the slop: the dominant one, or
+// the only one the content can travel on. A vertical swipe over a long line
+// therefore does not drift sideways.
+
+import { UiSound } from "sound.slint";
+
+export component ClamScroll inherits Rectangle {
+	// The full size of the content the viewport scrolls over.
+	in property <length> content-height: 0px;
+	in property <length> content-width: root.width;
+	// How far the content may be pulled past either end.
+	in property <length> overscroll: 64px;
+	// One scroll sound per this much vertical travel.
+	in property <length> step: 52px;
+	in property <bool> interactive: true;
+
+	// The distance scrolled from the top of the content. Negative while the
+	// content is pulled below its start, above `max-scroll` at the other end.
+	out property <length> scroll: root.offset;
+	private property <length> offset: 0px;
+	// The horizontal distance, negative when pulled left past the start.
+	out property <length> scroll-x: root.offset-x;
+	private property <length> offset-x: 0px;
+	// The travelled ranges, from the content's start to its end.
+	out property <length> max-scroll: max(0px, root.content-height - root.height);
+	out property <length> max-scroll-x: max(0px, root.content-width - root.width);
+	// True while a drag, a fling or the spring is in motion.
+	out property <bool> moving: root.dragging || root.flinging || root.settling;
+	// The finger is down and the gesture has not become a scroll yet.
+	out property <bool> holding: touch.pressed && !root.dragged && root.interactive;
+	// The content position of the press, so a row list can highlight its row.
+	out property <length> hold-y: root.press-content-y;
+	out property <length> hold-x: root.press-content-x;
+
+	// Emitted whenever `scroll` changes, so a content that only keeps a window
+	// of its rows alive can refresh what it holds.
+	callback scrolled(length);
+	callback scrolled-x(length);
+	// A tap that did not become a scroll, in content coordinates.
+	callback tapped(length, length);
+
+	private property <bool> dragging: false;
+	private property <bool> dragged: false;
+	private property <bool> flinging: false;
+	private property <bool> settling: false;
+	private property <float> velocity: 0;
+	private property <float> velocity-x: 0;
+	private property <float> travel: 0;
+	private property <float> travel-x: 0;
+	private property <float> travel-y: 0;
+	// 0 while undecided, 1 for a vertical drag, 2 for a horizontal one.
+	private property <int> axis: 0;
+	private property <length> press-x: 0px;
+	private property <length> press-y: 0px;
+	private property <length> press-scroll: 0px;
+	private property <length> press-scroll-x: 0px;
+	private property <length> press-content-x: 0px;
+	private property <length> press-content-y: 0px;
+	private property <length> last-x: 0px;
+	private property <length> last-y: 0px;
+	private property <int> settle-frame: 0;
+	private property <length> settle-from: 0px;
+	private property <length> settle-to: 0px;
+	private property <length> settle-from-x: 0px;
+	private property <length> settle-to-x: 0px;
+	private property <int> sound-step: 0;
+	private property <bool> step-known: false;
+	private property <bool> at-edge: false;
+
+	clip: true;
+
+	// The saturating pull past an end. `distance` is how far the finger has
+	// gone past the bound; the result approaches `limit` and never passes it.
+	pure function rubber(distance: length, limit: length) -> length {
+		let d = max(0px, distance) / 1px;
+		let l = limit / 1px;
+		return (l * d / (d + l)) * 1px;
+	}
+
+	// Move the content by `delta` (positive is down the document), as the
+	// d-pad does.
+	public function scroll_by(delta: length) {
+		root.stop();
+		root.offset = clamp(root.offset + delta, 0px, root.max-scroll);
+	}
+
+	public function scroll_x_by(delta: length) {
+		root.stop();
+		root.offset-x = clamp(root.offset-x + delta, 0px, root.max-scroll-x);
+	}
+
+	// Jump to an absolute offset, clamped to the content.
+	public function scroll_to(value: length) {
+		root.stop();
+		root.offset = clamp(value, 0px, root.max-scroll);
+	}
+
+	// Move to an absolute offset with the spring's easing, clamped to the
+	// content, so a focus change glides instead of jumping.
+	public function glide_to(value: length) {
+		let target = clamp(value, 0px, root.max-scroll);
+		if (abs(target - root.offset) < 0.5px) {
+			root.offset = target;
+			return;
+		}
+		root.start_settle(target, clamp(root.offset-x, 0px, root.max-scroll-x));
+	}
+
+	public function sync_scroll(value: length) {
+		root.offset = clamp(value, 0px, root.max-scroll);
+	}
+
+	public function scroll_x_to(value: length) {
+		root.stop();
+		root.offset-x = clamp(value, 0px, root.max-scroll-x);
+	}
+
+	public function drag_scroll(dy: length) {
+		root.stop();
+		let next = root.offset + dy;
+		if (next < 0px) {
+			root.offset = clamp(next, -root.overscroll, 0px);
+		} else if (next > root.max-scroll) {
+			root.offset = clamp(next, root.max-scroll, root.max-scroll + root.overscroll);
+		} else {
+			root.offset = next;
+		}
+		root.velocity = root.velocity * 0.6 + (dy / 1px) * 62.5 * 0.4;
+	}
+
+	public function end_drag_scroll() {
+		if (root.offset < 0px || root.offset > root.max-scroll) {
+			root.start_settle(
+				clamp(root.offset, 0px, root.max-scroll),
+				clamp(root.offset-x, 0px, root.max-scroll-x)
+			);
+		} else if (abs(root.velocity) > 60) {
+			root.flinging = true;
+		} else {
+			root.velocity = 0;
+		}
+	}
+
+	function stop() {
+		root.dragging = false;
+		root.dragged = false;
+		root.flinging = false;
+		root.settling = false;
+		root.velocity = 0;
+		root.velocity-x = 0;
+	}
+
+	// Apply the finger's travel from the press. In range the content follows
+	// exactly; past an end the pull is damped so it never runs away.
+	function drag_y_to(y: length) {
+		let target-y = root.press-scroll + (root.press-y - y);
+		if (target-y < 0px) {
+			root.offset = 0px - root.rubber(0px - target-y, root.overscroll);
+		} else if (target-y > root.max-scroll) {
+			root.offset = root.max-scroll + root.rubber(target-y - root.max-scroll, root.overscroll);
+		} else {
+			root.offset = target-y;
+		}
+	}
+
+	function drag_x_to(x: length) {
+		let target-x = root.press-scroll-x + (root.press-x - x);
+		if (target-x < 0px) {
+			root.offset-x = 0px - root.rubber(0px - target-x, root.overscroll);
+		} else if (target-x > root.max-scroll-x) {
+			root.offset-x = root.max-scroll-x
+				+ root.rubber(target-x - root.max-scroll-x, root.overscroll);
+		} else {
+			root.offset-x = target-x;
+		}
+	}
+
+	// Begin the frame-driven motion after a release.
+	function release() {
+		root.dragging = false;
+		let outside-y = root.offset < 0px || root.offset > root.max-scroll;
+		let outside-x = root.offset-x < 0px || root.offset-x > root.max-scroll-x;
+		if (outside-y || outside-x) {
+			// The finger left the band: spring back from where it is now.
+			root.start_settle(
+				clamp(root.offset, 0px, root.max-scroll),
+				clamp(root.offset-x, 0px, root.max-scroll-x)
+			);
+		} else if (abs(root.velocity) > 40 || abs(root.velocity-x) > 40) {
+			root.flinging = true;
+		}
+		root.dragged = false;
+	}
+
+	function start_settle(target-y: length, target-x: length) {
+		root.flinging = false;
+		root.settling = true;
+		root.settle-frame = 0;
+		root.settle-from = root.offset;
+		root.settle-to = target-y;
+		root.settle-from-x = root.offset-x;
+		root.settle-to-x = target-x;
+	}
+
+	// The finger's own gesture. It is declared first so the content sits over
+	// it: only a real control inside the content takes the event away.
+	touch := TouchArea {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		enabled: root.interactive;
+		pointer-event(event) => {
+			if (event.kind == PointerEventKind.down) {
+				root.stop();
+				root.dragging = true;
+				root.press-x = touch.mouse-x;
+				root.press-y = touch.mouse-y;
+				root.press-scroll = root.offset;
+				root.press-scroll-x = root.offset-x;
+				root.press-content-x = root.offset-x + touch.mouse-x;
+				root.press-content-y = root.offset + touch.mouse-y;
+				root.last-x = touch.mouse-x;
+				root.last-y = touch.mouse-y;
+				root.travel = 0;
+				root.travel-x = 0;
+				root.travel-y = 0;
+				root.axis = 0;
+				root.velocity = 0;
+				root.velocity-x = 0;
+			} else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+				if (root.dragging) {
+					if (root.dragged) {
+						root.release();
+					} else if (event.kind == PointerEventKind.up) {
+						root.tapped(
+							root.press-content-x + (touch.mouse-x - root.press-x),
+							root.press-content-y + (touch.mouse-y - root.press-y)
+						);
+					}
+					root.dragging = false;
+					root.dragged = false;
+				}
+			}
+		}
+		moved => {
+			if (!root.dragging) {
+				return;
+			}
+			let dx = root.last-x - touch.mouse-x;
+			let dy = root.last-y - touch.mouse-y;
+			root.travel += abs(dx) / 1px + abs(dy) / 1px;
+			root.travel-x += dx / 1px;
+			root.travel-y += dy / 1px;
+			if (root.travel > 8) {
+				root.dragged = true;
+			}
+			if (root.axis == 0 && root.dragged) {
+				// An axis the content cannot travel on is not a candidate, so
+				// a list with no long line still scrolls vertically from a
+				// slightly sideways swipe.
+				root.axis = root.max-scroll-x <= 0px
+					? 1
+					: root.max-scroll <= 0px
+						? 2
+						: abs(root.travel-x) > abs(root.travel-y) ? 2 : 1;
+			}
+			root.velocity = root.velocity * 0.6 + (dy / 1px) * 62.5 * 0.4;
+			root.velocity-x = root.velocity-x * 0.6 + (dx / 1px) * 62.5 * 0.4;
+			root.last-x = touch.mouse-x;
+			root.last-y = touch.mouse-y;
+			if (root.axis == 1) {
+				root.velocity-x = 0;
+				root.drag_y_to(touch.mouse-y);
+			} else if (root.axis == 2) {
+				root.velocity = 0;
+				root.drag_x_to(touch.mouse-x);
+			}
+		}
+	}
+
+	// The content, moved by `scroll`. Its children are laid out in content
+	// coordinates starting at the content's top-left.
+	content := Rectangle {
+		x: 0px - root.offset-x;
+		y: 0px - root.offset;
+		width: root.content-width;
+		height: root.content-height;
+		@children
+	}
+
+	// One frame engine for the fling and the spring on both axes. It only runs
+	// while one of them is active, so a surface at rest has no timer.
+	tick := Timer {
+		interval: 16ms;
+		running: root.flinging || root.settling;
+		triggered => {
+			if (root.settling) {
+				root.settle-frame += 1;
+				let t = min(root.settle-frame * 0.07, 1.0);
+				let eased = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
+				root.offset = root.settle-from + (root.settle-to - root.settle-from) * eased;
+				root.offset-x = root.settle-from-x
+					+ (root.settle-to-x - root.settle-from-x) * eased;
+				if (t >= 1.0) {
+					root.offset = root.settle-to;
+					root.offset-x = root.settle-to-x;
+					root.settling = false;
+				}
+			} else if (root.flinging) {
+				root.velocity *= 0.94;
+				root.velocity-x *= 0.94;
+				let next = root.offset + (root.velocity * 0.016) * 1px;
+				let next-x = root.offset-x + (root.velocity-x * 0.016) * 1px;
+				if (next < 0px || next > root.max-scroll
+					|| next-x < 0px || next-x > root.max-scroll-x) {
+					// Let a fast fling bite a little into the band, then spring
+					// it back instead of stopping dead.
+					let bound = clamp(next, 0px, root.max-scroll);
+					let bound-x = clamp(next-x, 0px, root.max-scroll-x);
+					let overshoot = min(abs(next - bound) * 0.25, 24px);
+					let overshoot-x = min(abs(next-x - bound-x) * 0.25, 24px);
+					root.offset = next < 0px
+						? 0px - overshoot
+						: next > root.max-scroll
+							? root.max-scroll + overshoot
+							: next;
+					root.offset-x = next-x < 0px
+						? 0px - overshoot-x
+						: next-x > root.max-scroll-x
+							? root.max-scroll-x + overshoot-x
+							: next-x;
+					root.velocity = 0;
+					root.velocity-x = 0;
+					root.start_settle(bound, bound-x);
+				} else {
+					root.offset = next;
+					root.offset-x = next-x;
+					if (abs(root.velocity) < 18 && abs(root.velocity-x) < 18) {
+						root.flinging = false;
+					}
+				}
+			}
+		}
+	}
+
+	changed offset => {
+		let index = floor((root.offset + root.step / 2) / root.step);
+		if (!root.step-known) {
+			root.step-known = true;
+			root.sound-step = index;
+		} else if (index != root.sound-step) {
+			UiSound.play(index > root.sound-step ? "scroll-down" : "scroll-up");
+			root.sound-step = index;
+		}
+		let outside = root.offset < 0px || root.offset > root.max-scroll;
+		if (outside) {
+			if (!root.at-edge) {
+				UiSound.play("scroll-edge");
+			}
+		}
+		root.at-edge = outside;
+		root.scrolled(root.offset);
+	}
+	changed offset-x => { root.scrolled-x(root.offset-x); }
+
+	// A shorter content can leave the current offset past the new end; spring
+	// it back rather than leaving it out.
+	changed max-scroll => {
+		if (root.offset < 0px || root.offset > root.max-scroll) {
+			root.start_settle(
+				clamp(root.offset, 0px, root.max-scroll),
+				clamp(root.offset-x, 0px, root.max-scroll-x)
+			);
+		}
+	}
+	changed max-scroll-x => {
+		if (root.offset-x < 0px || root.offset-x > root.max-scroll-x) {
+			root.start_settle(
+				clamp(root.offset, 0px, root.max-scroll),
+				clamp(root.offset-x, 0px, root.max-scroll-x)
+			);
+		}
+	}
+}

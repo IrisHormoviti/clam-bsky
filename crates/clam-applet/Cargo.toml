@@ -1,0 +1,18 @@
+[package]
+name = "clam-applet"
+version = "0.1.0"
+edition = "2024"
+description = "Applet host protocol and blocking client for ClamOS"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "clam_applet"
+path = "src/lib.rs"
+
+[dependencies]
+clam-dialog = { path = "../clam-dialog" }
+clam-ini = { path = "../clam-ini" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+libc = "0.2"
+thiserror = "2.0"

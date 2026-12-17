@@ -1,0 +1,346 @@
+// The select dialog: one choice from a long list, as a radio group.
+//
+// The list scrolls, the current row carries the filled radio, and the filter
+// key asks the shell for the system keyboard. The shell owns the filtering;
+// this component only draws the options it is given and reports a tap.
+
+import { UiTheme } from "theme.slint";
+import { UiSound } from "sound.slint";
+import { InkIcon } from "../hishell-toolkit/ui/icon.slint";
+import { RadioMark } from "../hishell-toolkit/ui/slots.slint";
+import { SheetBackdrop } from "../hishell-toolkit/ui/sheet.slint";
+import { ClamScroll } from "scroll.slint";
+import { CancelBand, Key, KeyFace } from "controls.slint";
+
+export struct SelectOption {
+	value: string,
+	label: string,
+	comment: string,
+	icon: image,
+	has-icon: bool,
+}
+
+	component SelectRow inherits Rectangle {
+	in property <string> label;
+	in property <string> comment;
+	in property <image> icon;
+	in property <bool> has-icon: false;
+	in property <bool> current: false;
+	// The row under the finger, before the gesture becomes a scroll.
+	in property <bool> pressed: false;
+
+	property <length> label-x: 48px + (root.has-icon ? 30px : 0px);
+
+	height: 52px;
+	background: root.current
+		? @linear-gradient(90deg, UiTheme.accent.transparentize(0.82) 0%, UiTheme.accent.transparentize(0.92) 100%)
+		: root.pressed
+			? UiTheme.dialog-key-bottom
+			: transparent;
+
+	RadioMark {
+		x: 14px;
+		y: (parent.height - self.height) / 2;
+		selected: root.current;
+		accent: UiTheme.accent;
+		face-top: UiTheme.dialog-panel-top;
+		face-bottom: UiTheme.dialog-panel-bottom;
+		outline: UiTheme.dialog-key-edge;
+	}
+
+	if root.has-icon: InkIcon {
+		x: 48px;
+		y: (parent.height - 20px) / 2;
+		width: 20px;
+		height: 20px;
+		glyph-size: 20px;
+		source: root.icon;
+		ink: UiTheme.dialog-ink;
+	}
+
+	Text {
+		x: root.label-x;
+		y: root.comment == "" ? 0px : 7px;
+		width: parent.width - root.label-x - 16px;
+		height: root.comment == "" ? parent.height : 24px;
+		text: root.label;
+		color: UiTheme.dialog-ink;
+		font-size: UiTheme.font-large;
+		vertical-alignment: center;
+		overflow: elide;
+		wrap: no-wrap;
+	}
+	if root.comment != "": Text {
+		x: root.label-x;
+		y: 29px;
+		width: parent.width;
+		height: 18px;
+		text: root.comment;
+		color: UiTheme.dialog-muted;
+		font-size: UiTheme.font-small;
+		vertical-alignment: center;
+		overflow: elide;
+		wrap: no-wrap;
+	}
+
+	Rectangle {
+		x: 14px;
+		y: parent.height - 1px;
+		width: parent.width - 28px;
+		height: 1px;
+		background: UiTheme.hairline;
+	}
+}
+
+// The filter key on the right of the header is the shared light face, so it
+// sinks under the finger like every other key.
+component SearchKey inherits Key {
+	in property <bool> filtering: false;
+
+	face: KeyFace.light;
+	radius: 9px;
+	all-corners: true;
+	has-icon: true;
+	icon: @image-url("../../../assets/icons/actions/24/zoom.svg");
+	icon-tinted: true;
+	icon-color: root.filtering ? UiTheme.accent : UiTheme.dialog-muted;
+	icon-size: 16px;
+	accessible-role: button;
+	accessible-label: "Filter";
+}
+
+export component SelectDialog inherits Rectangle {
+	in-out property <bool> open: false;
+	in property <string> title: "";
+	in property <[SelectOption]> options;
+	in property <string> filter: "";
+	in-out property <int> current: 0;
+	// The top-panel instance while a filter is up. The panel is not touch, so
+	// it drops the tappable search key and the Cancel hint and shows the live
+	// filter text instead; the keyboard's own bar is what drives it.
+	in property <bool> searching: false;
+	// A filter on the top screen is not dismissed by a tap on the scrim; the
+	// keyboard's Cancel is what ends it.
+	in property <bool> modal: false;
+	// A short value list has nothing to filter; hide the search key.
+	in property <bool> filterable: true;
+
+	callback chosen(string);
+	callback filter-requested();
+	callback cancelled();
+
+	width: 100%;
+	height: 100%;
+	visible: root.open || self.opacity > 0.01;
+	opacity: root.open ? 1 : 0;
+	background: transparent;
+
+	property <length> card-lift: root.open ? 0px : 18px;
+
+	animate opacity { duration: UiTheme.dialog-motion; easing: ease-out; }
+	animate card-lift { duration: UiTheme.dialog-motion; easing: ease-out; }
+
+	SheetBackdrop {
+		open: root.open;
+		tint: #07131f;
+		strength: 0.4;
+		dismissable: !root.modal;
+		dismissed => { root.cancelled(); }
+	}
+
+	card := Rectangle {
+		x: 36px;
+		y: root.card-lift;
+		width: parent.width - 72px;
+		height: parent.height;
+		border-radius: 14px;
+		background: @linear-gradient(180deg, UiTheme.dialog-panel-top 0%, UiTheme.dialog-panel-bottom 100%);
+		border-width: 1px;
+		border-color: UiTheme.hairline;
+		drop-shadow-blur: 18px;
+		drop-shadow-offset-y: 6px;
+		drop-shadow-color: #60000000;
+		clip: true;
+
+		property <length> header-h: 50px;
+		property <length> footer-h: root.searching ? 0px : 54px;
+		property <length> list-y: self.header-h;
+		property <length> list-h: self.height - self.list-y - self.footer-h;
+
+		Rectangle {
+			x: 1px;
+			y: 1px;
+			width: parent.width - 2px;
+			height: 1px;
+			background: UiTheme.dialog-key-rim;
+		}
+
+		// Swallow taps on the card's own background.
+		TouchArea {}
+
+		// Header.
+		Rectangle {
+			x: 0px;
+			y: 0px;
+			width: parent.width;
+			height: card.header-h;
+			background: @linear-gradient(180deg, UiTheme.dialog-header-top 0%, UiTheme.dialog-header-bottom 100%);
+		}
+		Text {
+			x: root.searching ? 16px : 48px;
+			y: 0px;
+			width: root.searching ? parent.width - 214px : parent.width - 96px;
+			height: card.header-h;
+			text: root.title;
+			color: UiTheme.dialog-ink;
+			font-size: UiTheme.font-title;
+			font-weight: 600;
+			horizontal-alignment: root.searching ? left : center;
+			vertical-alignment: center;
+			overflow: elide;
+			wrap: no-wrap;
+		}
+		// The search key on the right of the header. A tap asks the shell to
+		// move the dialog to the top screen and bring up the keyboard.
+		if !root.searching && root.filterable: SearchKey {
+			x: parent.width - 38px;
+			y: (card.header-h - 28px) / 2;
+			width: 28px;
+			height: 28px;
+			filtering: root.filter != "";
+			clicked => { root.filter-requested(); }
+		}
+		// While filtering, the top screen shows what is being typed.
+		if root.searching: Text {
+			x: parent.width - 194px;
+			y: 0px;
+			width: 156px;
+			height: card.header-h;
+			text: root.filter == "" ? "Type to filter" : root.filter;
+			color: root.filter == "" ? UiTheme.dialog-muted : UiTheme.accent;
+			font-size: UiTheme.font-body;
+			horizontal-alignment: right;
+			vertical-alignment: center;
+			overflow: elide;
+			wrap: no-wrap;
+		}
+		if root.searching: InkIcon {
+			x: parent.width - 32px;
+			y: (card.header-h - 16px) / 2;
+			width: 16px;
+			height: 16px;
+			glyph-size: 16px;
+			source: @image-url("../../../assets/icons/actions/24/zoom.svg");
+			ink: root.filter == "" ? UiTheme.dialog-muted : UiTheme.accent;
+		}
+		Rectangle {
+			x: 0px;
+			y: card.header-h - 1px;
+			width: parent.width;
+			height: 1px;
+			background: UiTheme.hairline;
+		}
+
+		// The scrolling list. Its own width stops short of the scrollbar.
+		list := ClamScroll {
+			x: 0px;
+			y: card.list-y;
+			width: card.width - 14px;
+			height: card.list-h;
+			content-height: max(root.options.length * 52px, 52px);
+			step: 52px;
+			interactive: root.open;
+			tapped(x, y) => {
+				let index = floor(y / 52px);
+				if (index >= 0 && index < root.options.length) {
+					UiSound.play("button-released");
+					root.chosen(root.options[index].value);
+				}
+			}
+
+			list-content := Rectangle {
+				width: parent.width;
+				height: max(root.options.length * 52px, 52px);
+				background: transparent;
+
+				VerticalLayout {
+					x: 0px;
+					y: 0px;
+					width: parent.width;
+					for option[index] in root.options: SelectRow {
+						label: option.label;
+						comment: option.comment;
+						icon: option.icon;
+						has-icon: option.has-icon;
+						current: index == root.current;
+						pressed: list.holding && floor(list.hold-y / 52px) == index;
+					}
+				}
+
+				if root.options.length == 0: Text {
+					x: 16px;
+					y: 0px;
+					width: parent.width - 32px;
+					height: 52px;
+					text: "No matches";
+					color: UiTheme.dialog-muted;
+					font-size: UiTheme.font-body;
+					horizontal-alignment: center;
+					vertical-alignment: center;
+				}
+			}
+		}
+
+		// The scrollbar on the card's right edge.
+		Rectangle {
+			x: parent.width - 18px;
+			y: card.list-y + 4px;
+			width: 12px;
+			height: card.list-h - 8px;
+			border-radius: 6px;
+			background: UiTheme.scroll-track;
+
+			property <length> thumb-height: clamp(
+				self.height * list.height / max(list.content-height, 1px),
+				32px,
+				self.height,
+			);
+			property <float> ratio: clamp(list.scroll / max(list.max-scroll, 1px), 0, 1);
+
+			thumb := Rectangle {
+				x: 1px;
+				y: (parent.height - parent.thumb-height) * parent.ratio;
+				width: parent.width - 2px;
+				height: parent.thumb-height;
+				border-radius: 5px;
+				background: @linear-gradient(180deg, UiTheme.scroll-thumb-top 0%, UiTheme.scroll-thumb-bottom 100%);
+				border-width: 1px;
+				border-color: UiTheme.scroll-thumb-edge;
+				visible: list.max-scroll > 1px;
+			}
+		}
+
+		// The dark cancel band, like the system dialog's list. The top-panel
+		// filter view hides it: its keys live on the keyboard below.
+		if !root.searching: CancelBand {
+			x: 0px;
+			y: parent.height - card.footer-h;
+			width: parent.width;
+			height: card.footer-h;
+			bottom-radius: 13px;
+			clicked => { root.cancelled(); }
+		}
+	}
+
+	changed current => { root.keep_current_visible(); }
+	changed options => { root.keep_current_visible(); }
+
+	public function keep_current_visible() {
+		let row-y = root.current * 52px;
+		if (row-y < list.scroll) {
+			list.scroll_to(row-y);
+		} else if (row-y + 52px > list.scroll + list.height) {
+			list.scroll_to(row-y + 52px - list.height);
+		}
+	}
+}

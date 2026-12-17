@@ -1,0 +1,10 @@
+[package]
+name = "clam-ini"
+version = "0.1.0"
+edition = "2024"
+description = "Minimal INI reader/writer shared by the ClamOS settings tools"
+license = "MIT"
+
+[lib]
+name = "clam_ini"
+path = "src/lib.rs"

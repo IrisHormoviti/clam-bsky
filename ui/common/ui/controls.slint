@@ -1,0 +1,1105 @@
+// Shared key faces.
+//
+// Every raised key in the system is one of a handful of plates: the silver
+// strips at the bottom of a system dialog, the light pencil key in the action
+// bar, the dark Cancel/OK keys of the settings sheets, and the round close key.
+// They are defined once here so the dialogs and the on-screen keyboard cannot
+// drift apart.
+
+import { UiTheme } from "theme.slint";
+import { UiSound } from "sound.slint";
+import { InkIcon } from "../hishell-toolkit/ui/icon.slint";
+
+export enum KeyFace {
+	silver,
+	light,
+	dark,
+	round,
+	// The accent-coloured action key (shift, backspace, return, OK).
+	accent,
+}
+
+// A key: a plate face plus an optional icon and label. The shell's dialogs use
+// it interactively; the keyboard drives `pressed` itself and sets
+// `interactive: false`, because it owns the whole panel's touch handling.
+export component Key inherits Rectangle {
+	in property <KeyFace> face: KeyFace.silver;
+	in property <image> icon;
+	in property <bool> has-icon: false;
+	// Symbolic artwork is tinted; the A/B/X button art keeps its own colours.
+	in property <bool> icon-tinted: false;
+	in property <color> icon-color: UiTheme.dialog-ink;
+	in property <string> label;
+	in property <bool> strong: false;
+	in property <length> radius: 17px;
+	in property <bool> all-corners: false;
+	in property <bool> round-left: true;
+	in property <bool> round-right: true;
+	// A key that sits on a corner of its container rounds the outer corner
+	// with `corner-radius` instead of the face's own radius.
+	in property <length> corner-radius: 18px;
+	in property <bool> round-tl: false;
+	in property <bool> round-tr: false;
+	in property <bool> round-bl: false;
+	in property <bool> round-br: false;
+	in property <bool> interactive: true;
+	// Set by the owner when `interactive` is false.
+	in property <bool> pressed: false;
+	in property <bool> repeatable: false;
+	in property <length> icon-size: 28px;
+	in property <length> label-size: UiTheme.font-title;
+	in property <color> label-color: UiTheme.dialog-ink;
+	in property <length> spacing: 10px;
+	in property <bool> align-start: false;
+	// A dense grid of keys turns the per-key shadows into the frame's cost;
+	// the keyboard turns them off.
+	in property <bool> shadow: true;
+	callback clicked();
+	callback repeated();
+
+	property <bool> down: root.interactive ? touch.pressed : root.pressed;
+	property <bool> silver: root.face == KeyFace.silver;
+	property <bool> light: root.face == KeyFace.light;
+	property <bool> dark: root.face == KeyFace.dark;
+	property <bool> round: root.face == KeyFace.round;
+	property <bool> accent: root.face == KeyFace.accent;
+	// A rim strip must not run into a rounded corner, so it is inset by the
+	// corner radius on whichever ends are rounded.
+	property <length> rim-tl: root.round-tl ? root.corner-radius : 0px;
+	property <length> rim-tr: root.round-tr ? root.corner-radius : 0px;
+	property <length> rim-bl: root.round-bl ? root.corner-radius : 0px;
+	property <length> rim-br: root.round-br ? root.corner-radius : 0px;
+
+
+	plate := Rectangle {
+		x: 0px;
+		y: 0px;
+		cache-rendering-hint: true;
+		border-top-left-radius: root.round-tl
+			? root.corner-radius
+			: root.all-corners ? root.radius : 0px;
+		border-top-right-radius: root.round-tr
+			? root.corner-radius
+			: root.all-corners ? root.radius : 0px;
+		border-bottom-left-radius: root.round-bl
+			? root.corner-radius
+			: root.all-corners
+				? root.radius
+				: root.round-left ? root.radius : 0px;
+		border-bottom-right-radius: root.round-br
+			? root.corner-radius
+			: root.all-corners
+				? root.radius
+				: root.round-right ? root.radius : 0px;
+		// Clip the rim strips and the content to the rounded plate, so a
+		// corner key's colour cannot leak past its rounded corner.
+		border-width: root.silver ? 0px : root.round ? 2px : 1px;
+		border-color: root.round
+			? UiTheme.dialog-key-rim
+			: root.dark
+				? UiTheme.dialog-key-edge
+				: root.accent
+					? UiTheme.accent.darker(0.35)
+					: root.down ? UiTheme.dialog-key-edge : UiTheme.hairline;
+		background: root.silver
+			? root.down
+				? @linear-gradient(180deg, UiTheme.dialog-key-pressed-top 0%, UiTheme.dialog-key-pressed-bottom 100%)
+				: @linear-gradient(180deg, UiTheme.dialog-key-top 0%, UiTheme.dialog-key-bottom 100%)
+			: root.light
+				? root.down
+					? @linear-gradient(180deg, UiTheme.dialog-key-pressed-top 0%, UiTheme.dialog-key-pressed-bottom 100%)
+					: @linear-gradient(180deg, UiTheme.dialog-key-top 0%, UiTheme.dialog-key-bottom 100%)
+				: root.dark
+					? root.down
+						? @linear-gradient(180deg, #262626 0%, #3a3a3a 70%, #4d4d4d 100%)
+						: @linear-gradient(180deg, #6b6b6b 0%, #3b3b3b 55%, #2b2b2b 100%)
+					: root.accent
+						? root.down
+							? UiTheme.accent.darker(0.28)
+							: @linear-gradient(180deg, UiTheme.accent.brighter(0.12) 0%, UiTheme.accent 55%, UiTheme.accent.darker(0.12) 100%)
+						: root.down
+							? @linear-gradient(180deg, #101010 0%, #2a2a2a 70%, #4a4a4a 100%)
+							: @linear-gradient(180deg, #3d3d3d 0%, #111111 100%);
+		drop-shadow-blur: root.shadow && !root.down
+			? root.silver ? 4px : root.light ? 2px : root.dark ? 3px : root.accent ? 2px : 6px
+			: 0px;
+		drop-shadow-offset-y: root.shadow && !root.down
+			? root.silver ? 2px : root.light ? 1px : root.dark ? 1px : root.accent ? 1px : 2px
+			: 0px;
+		drop-shadow-color: root.shadow && !root.down
+			? root.silver
+				? #30000000
+				: root.light ? #30000000 : root.dark ? #40000000 : root.accent ? #30000000 : #50000000
+			: transparent;
+
+		// The silver strip's bright rim and shaded foot.
+		if root.silver: Rectangle {
+			x: root.rim-tl;
+			y: 0px;
+			width: parent.width - root.rim-tl - root.rim-tr;
+			height: 1px;
+			background: root.down ? UiTheme.dialog-key-edge : UiTheme.dialog-key-rim;
+		}
+		if root.silver: Rectangle {
+			x: root.rim-bl;
+			y: parent.height - 1px;
+			width: parent.width - root.rim-bl - root.rim-br;
+			height: 1px;
+			background: root.down ? UiTheme.dialog-key-rim : UiTheme.hairline;
+		}
+		// The settings keys' lit top edge.
+		if root.dark: Rectangle {
+			x: 1px + root.rim-tl;
+			y: 1px;
+			width: parent.width - 2px - root.rim-tl - root.rim-tr;
+			height: 2px;
+			border-radius: 1px;
+			background: @linear-gradient(180deg, #ffffff38 0%, #ffffff00 100%);
+		}
+		// The accent key's lit rim and shaded foot.
+		if root.accent: Rectangle {
+			x: root.rim-tl;
+			y: 0px;
+			width: parent.width - root.rim-tl - root.rim-tr;
+			height: 1px;
+			background: root.down ? UiTheme.accent.darker(0.5) : UiTheme.accent.brighter(0.45);
+		}
+		if root.accent: Rectangle {
+			x: root.rim-bl;
+			y: parent.height - 1px;
+			width: parent.width - root.rim-bl - root.rim-br;
+			height: 1px;
+			background: root.down ? UiTheme.accent.brighter(0.18) : UiTheme.accent.darker(0.4);
+		}
+		// The pressed keys' recessed top.
+		if (root.light || root.round) && root.down: Rectangle {
+			x: (root.round ? 2px : 1px) + root.rim-tl;
+			y: root.round ? 2px : 1px;
+			width: parent.width - (root.round ? 4px : 2px) - root.rim-tl - root.rim-tr;
+			height: root.round ? 5px : 4px;
+			border-radius: root.round ? 4px : 5px;
+			background: @linear-gradient(180deg, root.round ? #00000066 : #00000038 0%, #00000000 100%);
+		}
+
+		if root.has-icon || root.label != "": HorizontalLayout {
+			y: root.silver ? 1px + (root.down ? 1px : 0px) : root.down ? 1px : 0px;
+			width: parent.width;
+			height: parent.height - (root.silver ? 2px : 0px);
+			alignment: root.align-start ? start : center;
+			cross-axis-alignment: center;
+			// An icon-only key centres the glyph; the spacing would otherwise
+			// shift it half a gap to the left.
+			spacing: root.label == "" ? 0px : root.spacing;
+			padding-left: root.align-start ? 10px : 0px;
+			padding-right: root.align-start ? 5px : 0px;
+
+			if root.has-icon && root.icon-tinted: InkIcon {
+				width: root.icon-size;
+				height: root.icon-size;
+				source: root.icon;
+				ink: root.icon-color;
+			}
+			if root.has-icon && !root.icon-tinted: Image {
+				width: root.icon-size;
+				height: root.icon-size;
+				source: root.icon;
+				image-fit: contain;
+				image-rendering: pixelated;
+			}
+			if root.label != "": Text {
+				text: root.label;
+				color: root.label-color;
+				font-size: root.label-size;
+				font-weight: root.strong ? 600 : 400;
+				vertical-alignment: center;
+				overflow: elide;
+			}
+		}
+	}
+
+	touch := TouchArea {
+		enabled: root.interactive;
+		clicked => { root.clicked(); }
+		pointer-event(event) => {
+			if (event.kind == PointerEventKind.down) {
+				UiSound.play("button-pressed");
+			} else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+				UiSound.play("button-released");
+			}
+			if (root.repeatable && event.kind == PointerEventKind.down) {
+				hold.running = true;
+			} else if (root.repeatable
+				&& (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel)) {
+				hold.running = false;
+			}
+		}
+	}
+	hold := Timer {
+		interval: 140ms;
+		running: false;
+		triggered => { root.repeated(); }
+	}
+}
+
+// The dark cancel key at the foot of a list dialog. It is the dialog's own
+// width less a small inset, and a press sinks the plate and its contents.
+export component CancelBand inherits Rectangle {
+	in property <string> label: "Cancel";
+	in property <length> bottom-radius: 0px;
+	// A corner key rounds only the free edge; the dialog's band leaves this 0.
+	in property <length> top-right-radius: 0px;
+	callback clicked();
+
+	height: 44px;
+	border-bottom-left-radius: root.bottom-radius;
+	border-bottom-right-radius: root.bottom-radius;
+	border-top-right-radius: root.top-right-radius;
+	background: touch.pressed
+		? @linear-gradient(180deg, #151515 0%, #262626 100%)
+		: @linear-gradient(180deg, #3d3d3d 0%, #1c1c1c 100%);
+
+	accessible-role: button;
+	accessible-label: root.label;
+
+	// The lit top edge of the plate, replaced by a recessed shadow while the
+	// key is held down.
+	if !touch.pressed: Rectangle {
+		x: 1px;
+		y: 0px;
+		width: parent.width - 2px;
+		height: 1px;
+		background: #ffffff38;
+	}
+	if touch.pressed: Rectangle {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: 5px;
+		border-radius: 3px;
+		background: @linear-gradient(180deg, #00000070 0%, #00000000 100%);
+	}
+
+	HorizontalLayout {
+		y: touch.pressed ? 1px : 0px;
+		width: parent.width;
+		height: parent.height - (touch.pressed ? 1px : 0px);
+		alignment: center;
+		cross-axis-alignment: center;
+		spacing: 10px;
+
+		InkIcon {
+			width: 22px;
+			height: 22px;
+			source: @image-url("../../../assets/icons/actions/24/button-b.svg");
+			ink: #ffffff;
+		}
+		Text {
+			text: root.label;
+			color: #ffffff;
+			font-size: UiTheme.font-title;
+			vertical-alignment: center;
+		}
+	}
+
+	touch := TouchArea {
+		pointer-event(event) => {
+			if (event.kind == PointerEventKind.down) {
+				UiSound.play("button-pressed");
+			} else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+				UiSound.play("button-released");
+			}
+		}
+		clicked => { root.clicked(); }
+	}
+}
+
+// The B key in the panel's bottom-left corner: the settings sheets' back or
+// close plate, flush with the screen edge and rounded only on its free corner.
+// Every sheet uses this one, so the corner key never drifts between them.
+export component CornerBand inherits CancelBand {
+	width: 104px;
+	height: 44px;
+	top-right-radius: 14px;
+}
+
+// One recessed groove with a raised, accent-tinted cell for the current
+// value. The selected cell carries a small downward pointer tab.
+export component SegmentGroup inherits Rectangle {
+	in property <[string]> options;
+	in property <int> current: 0;
+	in-out property <int> focused-index: 0;
+	in property <length> label-size: UiTheme.font-large;
+	callback selected(int);
+	callback vertical-drag(length);
+	callback vertical-drag-end();
+
+	public function sync-focus() {
+		root.focused-index = clamp(root.current, 0, max(root.options.length - 1, 0));
+	}
+
+	public function move-focus(delta: int) {
+		let count = max(root.options.length, 1);
+		let next = clamp(root.focused-index + delta, 0, count - 1);
+		if (next != root.focused-index) {
+			root.focused-index = next;
+			UiSound.play("item-focus");
+		}
+	}
+
+	public function activate-focused() -> int {
+		UiSound.play("button-released");
+		return clamp(root.focused-index, 0, max(root.options.length - 1, 0));
+	}
+
+	public pure function focus-x() -> length {
+		let count = max(root.options.length, 1);
+		let idx = clamp(root.focused-index, 0, count - 1);
+		return 2px + (root.width - 4px) * idx / count;
+	}
+
+	public pure function focus-y() -> length {
+		return 2px;
+	}
+
+	public pure function focus-width() -> length {
+		return (root.width - 4px) / max(root.options.length, 1);
+	}
+
+	public pure function focus-height() -> length {
+		return root.height - 4px;
+	}
+
+	height: 44px;
+	border-radius: 9px;
+	background: @linear-gradient(180deg, UiTheme.hairline 0%, UiTheme.dialog-key-edge 100%);
+	border-width: 1px;
+	border-color: UiTheme.dialog-key-edge;
+
+	// A thin highlight along the top edge, so the groove reads as recessed.
+	Rectangle {
+		x: 2px;
+		y: 1px;
+		width: parent.width - 4px;
+		height: 2px;
+		border-radius: 1px;
+		background: UiTheme.dialog-key-rim.transparentize(0.6);
+	}
+
+	for option[i] in root.options: cell := Rectangle {
+		x: 2px + (root.width - 4px) * i / root.options.length;
+		y: 2px;
+		width: (root.width - 4px) / root.options.length;
+		height: root.height - 4px;
+
+		// Divider between neighbouring cells; the selected cell has its own
+		// rim, so it does not need one.
+		if i > 0: Rectangle {
+			x: -0.5px;
+			y: 4px;
+			width: 1px;
+			height: parent.height - 8px;
+			background: UiTheme.hairline;
+		}
+
+		// The selected segment is pressed into the groove: the light comes
+		// from below, the top rim is shaded, and there is no outer shadow.
+		if i == root.current: Rectangle {
+			x: 1px;
+			y: 0px;
+			width: parent.width - 2px;
+			height: parent.height;
+			border-radius: 7px;
+			background: @linear-gradient(180deg, UiTheme.accent.darker(0.12) 0%, UiTheme.accent 10%, UiTheme.accent.brighter(0.22) 70%, UiTheme.accent.brighter(0.3) 92%, UiTheme.accent.brighter(0.36) 100%);
+			border-width: 1px;
+			border-color: UiTheme.accent.darker(0.3);
+
+			Rectangle {
+				x: 1px;
+				y: 1px;
+				width: parent.width - 2px;
+				height: 4px;
+				border-radius: 5px;
+				background: @linear-gradient(180deg, #00000038 0%, #00000000 100%);
+			}
+			Rectangle {
+				x: 1px;
+				y: parent.height - 2px;
+				width: parent.width - 2px;
+				height: 1px;
+				background: #ffffff99;
+			}
+
+			// The little pointer tab the reference draws on the selected
+			// segment: a triangle pointing down from the top edge.
+			InkIcon {
+				x: (parent.width - 14px) / 2;
+				y: 0px;
+				width: 14px;
+				height: 7px;
+				source: @image-url("../../../assets/icons/actions/24/go-down.svg");
+				ink: UiTheme.accent.brighter(0.36);
+			}
+		}
+
+		// An unselected cell sinks while the finger is on it.
+		if cell-touch.pressed && i != root.current: Rectangle {
+			x: 1px;
+			y: 0px;
+			width: parent.width - 2px;
+			height: parent.height;
+			border-radius: 6px;
+			background: @linear-gradient(180deg, UiTheme.dialog-key-pressed-top 0%, UiTheme.dialog-key-pressed-bottom 100%);
+			border-width: 1px;
+			border-color: UiTheme.dialog-key-edge;
+
+			Rectangle {
+				x: 1px;
+				y: 1px;
+				width: parent.width - 2px;
+				height: 4px;
+				border-radius: 5px;
+				background: @linear-gradient(180deg, #00000035 0%, #00000000 100%);
+			}
+		}
+
+		Text {
+			x: 0px;
+			y: (i == root.current || cell-touch.pressed) ? 1px : 0px;
+			width: parent.width;
+			height: parent.height;
+			text: option;
+			color: i == root.current ? UiTheme.accent-text : UiTheme.dialog-ink;
+			font-size: root.label-size;
+			font-weight: i == root.current ? 600 : 400;
+			horizontal-alignment: center;
+			vertical-alignment: center;
+			overflow: elide;
+		}
+
+		cell-touch := TouchArea {
+			property <length> press-x;
+			property <length> press-y;
+			property <length> last-y;
+			property <bool> scrolling;
+			pointer-event(event) => {
+				if (event.kind == PointerEventKind.down) {
+					self.press-x = self.mouse-x;
+					self.press-y = self.mouse-y;
+					self.last-y = self.mouse-y;
+					self.scrolling = false;
+					UiSound.play("button-pressed");
+				} else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+					UiSound.play("button-released");
+					if (self.scrolling) {
+						root.vertical-drag-end();
+					}
+				}
+			}
+			moved => {
+				if (self.pressed) {
+					if (!self.scrolling && abs(self.mouse-y - self.press-y) > 8px
+						&& abs(self.mouse-y - self.press-y) > abs(self.mouse-x - self.press-x)) {
+						self.scrolling = true;
+						root.vertical-drag(self.press-y - self.mouse-y);
+					} else if (self.scrolling) {
+						root.vertical-drag(self.last-y - self.mouse-y);
+					}
+					self.last-y = self.mouse-y;
+				}
+			}
+			clicked => {
+				if (!self.scrolling) {
+					root.selected(i);
+				}
+			}
+		}
+	}
+}
+
+// A horizontal slider for the grid density. The fill and knob snap to the
+// same integer values the engine stores.
+export component Slider inherits Rectangle {
+	in property <int> value: 4;
+	in property <int> minimum: 1;
+	in property <int> maximum: 6;
+	in-out property <bool> editing: false;
+	callback changed(int);
+	callback vertical-drag(length);
+	callback vertical-drag-end();
+
+	public function toggle-editing() {
+		root.editing = !root.editing;
+		UiSound.play("button-released");
+	}
+
+	public function exit-editing() {
+		if (root.editing) {
+			root.editing = false;
+			UiSound.play("button-released");
+		}
+	}
+
+	public function step(delta: int) -> int {
+		let next = clamp(root.value + delta, root.minimum, root.maximum);
+		if (next != root.value) {
+			UiSound.play("slider-tick");
+			root.sent = next;
+			return next;
+		}
+		return root.value;
+	}
+
+	height: 40px;
+
+	property <float> fraction: (root.value - root.minimum) / max(root.maximum - root.minimum, 1);
+	property <length> inset: 14px;
+	// Only commit a step when the rounded value really changes; a drag should
+	// not rewrite the folder config on every pixel.
+	property <int> sent: root.value;
+	changed value => { root.sent = root.value; }
+
+		track := Rectangle {
+		x: root.inset;
+		y: (root.height - 16px) / 2;
+		width: root.width - root.inset * 2;
+		height: 16px;
+		border-radius: 8px;
+		background: @linear-gradient(180deg, UiTheme.hairline 0%, UiTheme.dialog-key-edge 100%);
+		border-width: 1px;
+		border-color: UiTheme.dialog-key-edge;
+	}
+	Rectangle {
+		x: track.x;
+		y: track.y;
+		width: track.width * root.fraction;
+		height: track.height;
+		border-radius: 8px;
+		background: @linear-gradient(180deg, UiTheme.accent.darker(0.12) 0%, UiTheme.accent 10%, UiTheme.accent.brighter(0.22) 70%, UiTheme.accent.brighter(0.3) 100%);
+		border-width: 1px;
+		border-color: UiTheme.accent.darker(0.3);
+
+		Rectangle {
+			x: 1px;
+			y: 1px;
+			width: max(parent.width - 2px, 0px);
+			height: 3px;
+			border-radius: 4px;
+			background: @linear-gradient(180deg, #00000030 0%, #00000000 100%);
+		}
+	}
+	knob := Rectangle {
+		x: track.x + track.width * root.fraction - 14px;
+		y: (root.height - 28px) / 2;
+		width: 28px;
+		height: 28px;
+		border-radius: 14px;
+		cache-rendering-hint: true;
+		background: (slider-touch.pressed || root.editing)
+			? @linear-gradient(180deg, UiTheme.dialog-key-pressed-top 0%, UiTheme.dialog-key-pressed-bottom 100%)
+			: @linear-gradient(180deg, UiTheme.dialog-key-top 0%, UiTheme.dialog-key-bottom 100%);
+		border-width: root.editing ? 2px : 1px;
+		border-color: root.editing ? UiTheme.accent : UiTheme.dialog-key-edge;
+		drop-shadow-blur: slider-touch.pressed ? 0px : 3px;
+		drop-shadow-offset-y: slider-touch.pressed ? 0px : 2px;
+		drop-shadow-color: slider-touch.pressed ? transparent : #40000000;
+		transform-scale-x: slider-touch.pressed ? 0.9 : (root.editing ? 1.08 : 1);
+		transform-scale-y: slider-touch.pressed ? 0.9 : (root.editing ? 1.08 : 1);
+
+		animate transform-scale-x { duration: 80ms; easing: ease-out; }
+		animate transform-scale-y { duration: 80ms; easing: ease-out; }
+	}
+
+	slider-touch := TouchArea {
+		x: track.x - 6px;
+		y: 0px;
+		width: track.width + 12px;
+		height: root.height;
+		property <length> press-x;
+		property <length> press-y;
+		property <length> last-y;
+		// 0 = undecided, 1 = vertical scroll, 2 = horizontal slider
+		property <int> axis: 0;
+
+		pointer-event(event) => {
+			if (event.kind == PointerEventKind.down) {
+				self.press-x = self.mouse-x;
+				self.press-y = self.mouse-y;
+				self.last-y = self.mouse-y;
+				self.axis = 0;
+			} else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+				if (self.axis == 1) {
+					root.vertical-drag-end();
+				}
+			}
+		}
+
+		clicked => {
+			if (self.axis != 1) {
+				let t = clamp((self.mouse-x - track.x) / track.width, 0, 1);
+				let next = root.minimum + round(t * (root.maximum - root.minimum));
+				if (next != root.sent) {
+					UiSound.play("slider-tick");
+					root.sent = next;
+					root.changed(next);
+				}
+			}
+		}
+		moved => {
+			if (self.pressed) {
+				if (self.axis == 0) {
+					let dx = abs(self.mouse-x - self.press-x);
+					let dy = abs(self.mouse-y - self.press-y);
+					if (dy > 8px && dy > dx) {
+						self.axis = 1;
+						root.vertical-drag(self.press-y - self.mouse-y);
+					} else if (dx > 6px) {
+						self.axis = 2;
+					}
+				} else if (self.axis == 1) {
+					root.vertical-drag(self.last-y - self.mouse-y);
+				}
+				if (self.axis == 2) {
+					let t = clamp((self.mouse-x - track.x) / track.width, 0, 1);
+					let next = root.minimum + round(t * (root.maximum - root.minimum));
+					if (next != root.sent) {
+						UiSound.play("slider-tick");
+						root.sent = next;
+						root.changed(next);
+					}
+				}
+				self.last-y = self.mouse-y;
+			}
+		}
+	}
+}
+
+// Several keys joined into one plate: the outer ends are rounded and the
+// shared edges are square, so the row reads as one control with separate
+// presses. The keys are the shared face, so they click without the caller
+// asking them to.
+export struct StripKey {
+	label: string,
+	icon: image,
+	has-icon: bool,
+	icon-size: length,
+	label-size: length,
+}
+
+export component KeyStrip inherits Rectangle {
+	in property <[StripKey]> keys;
+	in property <KeyFace> face: KeyFace.light;
+	in property <color> icon-color: UiTheme.dialog-ink;
+	in property <length> corner-radius: 14px;
+	callback clicked(int);
+
+	height: 44px;
+
+	for key[i] in root.keys: Key {
+		x: i * root.width / max(root.keys.length, 1);
+		width: root.width / max(root.keys.length, 1);
+		height: root.height;
+		face: root.face;
+		icon: key.icon;
+		has-icon: key.has-icon;
+		icon-tinted: true;
+		icon-color: root.icon-color;
+		icon-size: key.icon-size;
+		label: key.label;
+		label-size: key.label-size;
+		round-tl: i == 0;
+		round-tr: i == root.keys.length - 1;
+		round-bl: i == 0;
+		round-br: i == root.keys.length - 1;
+		round-left: i == 0;
+		round-right: i == root.keys.length - 1;
+		corner-radius: root.corner-radius;
+		clicked => { root.clicked(i); }
+	}
+}
+
+// The text caret: a wide accent bar that blinks while its field has the cursor.
+// One definition so the keyboard's view and an applet's own text view cannot
+// drift apart in width, colour or rhythm.
+export component Caret inherits Rectangle {
+	in property <bool> active: true;
+	in property <length> caret-width: 5px;
+	in property <length> caret-height: 50px;
+
+	width: root.caret-width;
+	height: root.caret-height;
+	border-radius: 2px;
+	background: UiTheme.accent;
+	opacity: lit ? 1 : 0;
+
+	private property <bool> lit: true;
+	changed active => { root.lit = true; }
+	blink := Timer {
+		interval: 530ms;
+		running: root.active;
+		triggered => { root.lit = !root.lit; }
+	}
+}
+
+// The two-key bar at the foot of the keyboard and of a sheet that borrows it.
+//
+// The keyboard's own bar is a dark Cancel and an accent accept, 96 physical
+// pixels tall with 40 pixel labels, inset a hair from the screen edges. A sheet
+// drawn in design units passes the same numbers halved (the defaults below), so
+// its bar is exactly as tall and as loud as the keyboard's, with the same press
+// sounds.
+// A tappable list row: a plated button with artwork, a title and an optional
+// right-hand status. A list owns the gesture, so its owner sets `pressed` from
+// the scroll's hold position; the face sinks and its content moves down a
+// pixel, the same language as the Cancel band and the shell's keys.
+export component ListButton inherits Rectangle {
+	in property <string> title;
+	in property <string> status;
+	in property <image> icon;
+	in property <bool> pressed: false;
+	in property <length> radius: 10px;
+
+	height: 52px;
+	border-radius: root.radius;
+	background: root.pressed
+		? @linear-gradient(180deg, UiTheme.dialog-groove-top 0%, UiTheme.dialog-groove-bottom 100%)
+		: @linear-gradient(180deg, UiTheme.dialog-key-top 0%, UiTheme.dialog-key-bottom 100%);
+	border-width: 1px;
+	border-color: root.pressed ? UiTheme.dialog-key-edge.darker(0.18) : UiTheme.dialog-key-edge;
+
+	InkIcon {
+		x: 12px;
+		y: (parent.height - 24px) / 2 + (root.pressed ? 1px : 0px);
+		width: 24px;
+		height: 24px;
+		source: root.icon;
+		ink: UiTheme.accent;
+	}
+
+	Text {
+		x: 46px;
+		y: root.pressed ? 1px : 0px;
+		width: max(0px, parent.width - 46px - 118px);
+		height: parent.height - (root.pressed ? 1px : 0px);
+		text: root.title;
+		font-size: UiTheme.font-body;
+		color: UiTheme.dialog-ink;
+		vertical-alignment: center;
+		overflow: elide;
+	}
+	Text {
+		x: parent.width - 110px;
+		y: root.pressed ? 1px : 0px;
+		width: 94px;
+		height: parent.height - (root.pressed ? 1px : 0px);
+		text: root.status;
+		font-size: UiTheme.font-caption;
+		color: UiTheme.accent;
+		horizontal-alignment: right;
+		vertical-alignment: center;
+		overflow: elide;
+	}
+}
+
+// A raised plate with a label and an optional chevron: a door to another
+// section. The plate owns its press unless the owner says it is part of a
+// scrolling list, in which case `pressed` comes from the scroll.
+// A raised plate with a centred label: the wide button of a settings menu,
+// with no icon and no chevron. The face is the same bevel as the list rows.
+export component MenuButton inherits Rectangle {
+	in property <string> title;
+	// Part of a scrolling list? Then the list owns the gesture and sets
+	// `pressed` from the hold position.
+	in property <bool> interactive: true;
+	in property <bool> pressed: false;
+	in property <length> radius: 10px;
+	callback tapped();
+
+	height: 40px;
+	border-radius: root.radius;
+	property <bool> down: root.interactive ? touch.pressed : root.pressed;
+	background: root.down
+		? @linear-gradient(180deg, UiTheme.dialog-groove-top 0%, UiTheme.dialog-groove-bottom 100%)
+		: @linear-gradient(180deg, UiTheme.dialog-key-top 0%, UiTheme.dialog-key-bottom 100%);
+	border-width: 1px;
+	border-color: root.down ? UiTheme.dialog-key-edge.darker(0.18) : UiTheme.dialog-key-edge;
+
+	Text {
+		x: 14px;
+		y: root.down ? 1px : 0px;
+		width: parent.width - 28px;
+		height: parent.height - (root.down ? 1px : 0px);
+		text: root.title;
+		font-size: UiTheme.font-title;
+		color: UiTheme.dialog-ink;
+		horizontal-alignment: center;
+		vertical-alignment: center;
+		overflow: elide;
+	}
+
+	touch := TouchArea {
+		enabled: root.interactive;
+		pointer-event(event) => {
+			if (event.kind == PointerEventKind.down) {
+				UiSound.play("button-pressed");
+			} else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+				UiSound.play("button-released");
+			}
+		}
+		clicked => { root.tapped(); }
+	}
+}
+
+// A large setting card: the title at the left, an optional value at the
+// right, and the caller's control inside it. The whole card is the hit target
+// unless `interactive` is false (a slider owns its own drag). It is the plate
+// the reference's SSH settings use, generalised for the other applets.
+export component ControlBox inherits Rectangle {
+	in property <string> title;
+	in property <string> detail;
+	in property <bool> interactive: true;
+	in property <bool> pressed: false;
+	// Put the title on the top edge instead of centring it, for a card whose
+	// control fills the lower half (the brightness slider).
+	in property <bool> stacked: false;
+	callback clicked();
+
+	height: 64px;
+	background: transparent;
+	property <bool> down: root.interactive ? touch.pressed : root.pressed;
+
+	Rectangle {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		border-radius: 12px;
+		background: root.down
+			? @linear-gradient(180deg, UiTheme.dialog-panel-bottom 0%, UiTheme.dialog-groove-bottom 100%)
+			: @linear-gradient(180deg, UiTheme.dialog-panel-top 0%, UiTheme.dialog-panel-bottom 100%);
+		border-width: 1px;
+		border-color: root.down ? UiTheme.dialog-key-edge.darker(0.15) : UiTheme.dialog-key-edge;
+		drop-shadow-blur: 10px;
+		drop-shadow-offset-y: 3px;
+		drop-shadow-color: #28000000;
+		cache-rendering-hint: true;
+	}
+
+	property <length> title-y: root.stacked ? 10px : 0px;
+	property <length> title-h: root.stacked ? 28px : root.height;
+	property <length> detail-w: root.detail == "" ? 0px : min(220px, root.width / 2);
+
+	Text {
+		x: 16px;
+		y: root.title-y + (root.down ? 1px : 0px);
+		width: max(0px, parent.width - 32px - root.detail-w);
+		height: root.title-h;
+		text: root.title;
+		font-size: UiTheme.font-large;
+		color: UiTheme.dialog-ink;
+		vertical-alignment: root.stacked ? top : center;
+		overflow: elide;
+	}
+	Text {
+		x: parent.width - 16px - root.detail-w;
+		y: root.down ? 1px : 0px;
+		width: root.detail-w;
+		height: parent.height;
+		text: root.detail;
+		font-size: UiTheme.font-body;
+		color: UiTheme.dialog-muted;
+		horizontal-alignment: right;
+		vertical-alignment: center;
+		overflow: elide;
+	}
+
+	touch := TouchArea {
+		enabled: root.interactive;
+		pointer-event(event) => {
+			if (event.kind == PointerEventKind.down) {
+				UiSound.play("button-pressed");
+			} else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+				UiSound.play("button-released");
+			}
+		}
+		clicked => { root.clicked(); }
+	}
+
+	@children
+}
+
+// A settings switch: the knob slides and the track lights up when the value
+// is on. The face is the same bevel as the keys, so it belongs beside them.
+export component ToggleSwitch inherits Rectangle {
+	in property <bool> on: false;
+	in property <bool> interactive: true;
+	callback toggled();
+
+	width: 56px;
+	height: 32px;
+	border-radius: root.height / 2;
+	background: root.on
+		? @linear-gradient(180deg, UiTheme.accent.darker(0.15) 0%, UiTheme.accent 10%, UiTheme.accent.brighter(0.22) 70%, UiTheme.accent.brighter(0.3) 100%)
+		: @linear-gradient(180deg, UiTheme.dialog-groove-top 0%, UiTheme.dialog-groove-bottom 100%);
+	border-width: 1px;
+	border-color: root.on ? UiTheme.accent.darker(0.3) : UiTheme.dialog-key-edge;
+
+	knob := Rectangle {
+		x: root.on ? root.width - 28px : 4px;
+		y: 4px;
+		width: 24px;
+		height: 24px;
+		border-radius: 12px;
+		cache-rendering-hint: true;
+		background: @linear-gradient(180deg, UiTheme.dialog-key-top 0%, UiTheme.dialog-key-bottom 100%);
+		border-width: 1px;
+		border-color: UiTheme.dialog-key-edge;
+		drop-shadow-blur: 2px;
+		drop-shadow-offset-y: 1px;
+		drop-shadow-color: #40000000;
+
+		animate x { duration: 120ms; easing: ease-out; }
+	}
+
+	touch := TouchArea {
+		enabled: root.interactive;
+		clicked => {
+			// The switch plays its new state, the same pair the folder view's
+			// switches play.
+			UiSound.play(root.on ? "button-toggle-off" : "button-toggle-on");
+			root.toggled();
+		}
+	}
+}
+
+export component PlateRow inherits Rectangle {
+	in property <string> title;
+	in property <image> chevron;
+	in property <bool> interactive: true;
+	in property <bool> pressed: false;
+	callback tapped();
+
+	height: 50px;
+	border-radius: 12px;
+	property <bool> down: root.interactive ? touch.pressed : root.pressed;
+	background: root.down
+		? @linear-gradient(180deg, UiTheme.dialog-groove-top 0%, UiTheme.dialog-groove-bottom 100%)
+		: @linear-gradient(180deg, UiTheme.dialog-key-top 0%, UiTheme.dialog-key-bottom 100%);
+	border-width: 1px;
+	border-color: root.down ? UiTheme.dialog-key-edge.darker(0.18) : UiTheme.dialog-key-edge;
+
+	Text {
+		x: 14px;
+		y: root.down ? 1px : 0px;
+		width: max(0px, parent.width - 54px);
+		height: parent.height - (root.down ? 1px : 0px);
+		text: root.title;
+		font-size: UiTheme.font-large;
+		color: UiTheme.dialog-ink;
+		vertical-alignment: center;
+		overflow: elide;
+	}
+	InkIcon {
+		x: parent.width - 38px;
+		y: (parent.height - 22px) / 2 + (root.down ? 1px : 0px);
+		width: 22px;
+		height: 22px;
+		source: root.chevron;
+		ink: UiTheme.dialog-muted;
+	}
+
+	touch := TouchArea {
+		enabled: root.interactive;
+		pointer-event(event) => {
+			if (event.kind == PointerEventKind.down) {
+				UiSound.play("button-pressed");
+			} else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+				UiSound.play("button-released");
+			}
+		}
+		clicked => { root.tapped(); }
+	}
+}
+
+// The fine horizontal rules the system dialogs carry, tiled across a
+// surface. One definition, so an applet panel and a dialog body look alike.
+export component Scanlines inherits Image {
+	source: @image-url("assets/dialog-stripes.svg");
+	horizontal-tiling: repeat;
+	vertical-tiling: repeat;
+	cache-rendering-hint: true;
+}
+
+// A rotating ring for work in progress: a scan, a transfer, a load.
+export component Spinner inherits Rectangle {
+	in property <length> size: 48px;
+
+	width: root.size;
+	height: root.size;
+	property <angle> spin: 0deg;
+
+	Image {
+		width: parent.width;
+		height: parent.height;
+		source: @image-url("assets/spinner.svg");
+		transform-rotation: root.spin;
+		transform-origin: { x: parent.width / 2, y: parent.height / 2 };
+	}
+	Timer {
+		interval: 32ms;
+		triggered => {
+			root.spin += 12deg;
+			if root.spin >= 360deg {
+				root.spin = 0deg;
+			}
+		}
+	}
+}
+
+export component SheetBar inherits Rectangle {
+	in property <string> cancel-label: "Cancel";
+	in property <string> accept-label: "OK";
+	in property <KeyFace> accept-face: KeyFace.accent;
+	in property <bool> interactive: true;
+	callback cancelled();
+	callback accepted();
+
+	private property <length> inset: 1px;
+	private property <length> gap: 2px;
+	private property <color> accept-ink: root.accept-face == KeyFace.accent
+		? UiTheme.accent-text
+		: root.accept-face == KeyFace.dark ? #ffffff : UiTheme.ink;
+
+	height: 48px;
+
+	Key {
+		x: 0px;
+		y: 0px;
+		width: parent.width / 2 - root.gap / 2;
+		height: parent.height;
+		face: KeyFace.dark;
+		label: root.cancel-label;
+		label-color: #ffffff;
+		label-size: UiTheme.font-title;
+		round-left: false;
+		round-right: false;
+		shadow: false;
+		interactive: root.interactive;
+		clicked => { root.cancelled(); }
+	}
+	Key {
+		x: parent.width / 2 + root.gap / 2;
+		y: 0px;
+		width: parent.width / 2 - root.gap / 2;
+		height: parent.height;
+		face: root.accept-face;
+		label: root.accept-label;
+		label-color: root.accept-ink;
+		label-size: UiTheme.font-title;
+		strong: true;
+		round-left: false;
+		round-right: false;
+		shadow: false;
+		interactive: root.interactive;
+		clicked => { root.accepted(); }
+	}
+}

@@ -1,0 +1,390 @@
+// The system dialog: a white pinstriped card with labelled key strips, as the
+// HOME Menu draws its notices, questions and option lists.
+//
+// A message has one A key; A dismisses it. A question has up to three answers
+// (A/B/X). A list has option rows and a dark B cancel band. Loading and timed
+// views have no keys.
+
+import { UiTheme } from "theme.slint";
+import { UiSound } from "sound.slint";
+import { CancelBand, Key, KeyFace } from "controls.slint";
+import { ClamScroll } from "scroll.slint";
+
+export enum DialogKind {
+	message,
+	question,
+	list,
+	loading,
+	timed,
+	crash,
+}
+
+export struct DialogAnswer {
+	id: string,
+	label: string,
+	glyph: string,
+}
+
+export struct DialogOption {
+	id: string,
+	label: string,
+}
+
+// The dialog footer key is the shared silver face.
+component DialogKey inherits Key {
+	face: KeyFace.silver;
+	has-icon: true;
+}
+
+component ListRow inherits Rectangle {
+	in property <string> label;
+	in property <bool> selected: false;
+	// The row under the finger, before the gesture becomes a scroll.
+	in property <bool> pressed: false;
+
+	height: 42px;
+	background: selected
+		? @linear-gradient(90deg, UiTheme.accent.transparentize(0.82) 0%, UiTheme.accent.transparentize(0.92) 100%)
+		: root.pressed
+			? UiTheme.dialog-key-bottom
+			: transparent;
+
+	Text {
+		x: 20px;
+		y: 0px;
+		width: parent.width - 40px;
+		height: parent.height;
+		text: root.label;
+		color: UiTheme.dialog-ink;
+		font-size: UiTheme.font-large;
+		vertical-alignment: center;
+		overflow: elide;
+		wrap: no-wrap;
+	}
+	Rectangle {
+		x: 20px;
+		y: parent.height - 1px;
+		width: parent.width - 40px;
+		height: 1px;
+		background: UiTheme.hairline;
+	}
+}
+
+export component SystemDialog inherits Rectangle {
+	in-out property <bool> open: false;
+	in property <DialogKind> kind: DialogKind.message;
+	in property <string> title: "";
+	in property <string> message: "";
+	in property <image> icon;
+	in property <bool> has-icon: false;
+	in property <[DialogAnswer]> answers;
+	in property <[DialogOption]> options;
+	in property <string> cancel-label: "Cancel";
+	in property <int> selected: 0;
+	in-out property <angle> spin: 0deg;
+
+	callback answered(string);
+	callback cancelled();
+
+	public function scroll-crash(delta: length) {
+		crash-scroll.scroll-by(delta);
+	}
+
+	public function reset-crash-scroll() {
+		crash-scroll.scroll-to(0px);
+	}
+
+	width: 100%;
+	height: 100%;
+	visible: open || self.opacity > 0.01;
+	opacity: open ? 1 : 0;
+	background: transparent;
+
+	animate opacity { duration: UiTheme.dialog-motion; easing: ease-out; }
+
+	// The compositor darkens the panel behind this window. A tap outside the
+	// card does nothing for a message, which has only A; questions and lists
+	// dismiss like B. The card swallows its own taps.
+	TouchArea {
+		x: 0px;
+		y: 0px;
+		width: 100%;
+		height: 100%;
+		clicked => {
+			if (root.kind == DialogKind.question || root.kind == DialogKind.list) {
+				root.cancelled();
+			}
+		}
+	}
+
+	card := Rectangle {
+		x: (root.width - self.width) / 2;
+		y: (root.height - self.height) / 2;
+		width: min(root.width - 28px, 560px);
+		height: self.card-h;
+		border-radius: 18px;
+		background: UiTheme.dialog-panel-top;
+		border-width: 1px;
+		border-color: UiTheme.hairline;
+		drop-shadow-blur: 40px;
+		drop-shadow-offset-y: 12px;
+		drop-shadow-color: #8a000000;
+		transform-origin: { x: self.width * 0.5, y: self.height * 0.5 };
+		transform-scale-x: open ? 1.0 : 0.9;
+		transform-scale-y: open ? 1.0 : 0.9;
+
+		animate transform-scale-x { duration: UiTheme.dialog-motion; easing: ease-out; }
+		animate transform-scale-y { duration: UiTheme.dialog-motion; easing: ease-out; }
+
+		property <length> title-h: root.title == "" ? 0px : 42px;
+		property <length> icon-h: root.has-icon ? 60px : 0px;
+		property <length> footer-h: (root.kind == DialogKind.message || root.kind == DialogKind.question || root.kind == DialogKind.crash)
+			? 66px
+			: root.kind == DialogKind.list ? 54px : 0px;
+		property <length> list-h: min(max(root.options.length * 42px, 42px), 210px);
+		property <length> card-h: root.kind == DialogKind.loading
+			? 200px
+			: root.kind == DialogKind.list
+				? self.title-h + self.list-h + self.footer-h + 16px
+				: root.kind == DialogKind.crash
+					? min(root.height - 28px, 340px)
+					: min(root.height - 28px, 250px);
+
+		inner := Rectangle {
+			x: 1px;
+			y: 1px;
+			width: parent.width - 2px;
+			height: parent.height - 2px;
+			border-radius: 17px;
+			clip: true;
+			background: transparent;
+
+			TouchArea {}
+
+			// The fine horizontal rules the system panels carry.
+			Image {
+				x: 0px;
+				y: card.title-h + 10px;
+				width: inner.width;
+				height: max(inner.height - card.footer-h - card.title-h - 10px, 1px);
+				source: @image-url("assets/dialog-stripes.svg");
+				horizontal-tiling: repeat;
+				vertical-tiling: repeat;
+			}
+
+			// Title band.
+			if root.title != "": Rectangle {
+				x: 0px;
+				y: 0px;
+				width: inner.width;
+				height: card.title-h;
+				background: @linear-gradient(180deg, UiTheme.dialog-header-top 0%, UiTheme.dialog-header-bottom 100%);
+
+				Text {
+					x: 20px;
+					y: 0px;
+					width: parent.width - 40px;
+					height: parent.height;
+					text: root.title;
+					color: UiTheme.dialog-ink;
+					font-size: UiTheme.font-large;
+					font-weight: 700;
+					horizontal-alignment: center;
+					vertical-alignment: center;
+					overflow: elide;
+					wrap: no-wrap;
+				}
+				Rectangle {
+					x: 0px;
+					y: parent.height - 1px;
+					width: parent.width;
+					height: 1px;
+					background: UiTheme.hairline;
+				}
+			}
+
+			if root.has-icon: Image {
+				x: (inner.width - self.width) / 2;
+				y: card.title-h + 6px;
+				width: 48px;
+				height: 48px;
+				source: root.icon;
+				image-fit: contain;
+				image-rendering: pixelated;
+			}
+
+			// Loading: a spinning ring with the status text below it.
+			if root.kind == DialogKind.loading: Rectangle {
+				x: 0px;
+				y: card.title-h;
+				width: inner.width;
+				height: inner.height - card.title-h;
+				background: transparent;
+
+				Image {
+					x: (parent.width - self.width) / 2;
+					y: 40px;
+					width: 48px;
+					height: 48px;
+					source: @image-url("assets/spinner.svg");
+					transform-rotation: root.spin;
+					transform-origin: { x: 24px, y: 24px };
+				}
+				Text {
+					x: 30px;
+					y: 100px;
+					width: parent.width - 60px;
+					height: parent.height - 108px;
+					text: root.message;
+					color: UiTheme.dialog-ink;
+					font-size: UiTheme.font-large;
+					horizontal-alignment: center;
+					vertical-alignment: top;
+					wrap: word-wrap;
+				}
+			}
+
+			// Message / question / timed text.
+			if root.kind != DialogKind.list && root.kind != DialogKind.loading && root.kind != DialogKind.crash: Text {
+				x: 40px;
+				y: card.title-h + card.icon-h;
+				width: inner.width - 80px;
+				height: inner.height - card.footer-h - card.title-h - card.icon-h;
+				text: root.message;
+				color: UiTheme.dialog-ink;
+				font-size: UiTheme.font-title;
+				horizontal-alignment: center;
+				vertical-alignment: center;
+				wrap: word-wrap;
+			}
+
+			// Scrollable crash log / unexpected exit details.
+			crash-scroll := ClamScroll {
+				visible: root.kind == DialogKind.crash;
+				x: 16px;
+				y: card.title-h + 8px;
+				width: inner.width - 32px;
+				height: inner.height - card.footer-h - card.title-h - 16px;
+				content-height: crash-text.preferred-height + 16px;
+				step: 36px;
+				interactive: root.open && root.kind == DialogKind.crash;
+
+				crash-content := Rectangle {
+					x: 0px;
+					y: 0px;
+					width: parent.width;
+					height: crash-text.preferred-height + 16px;
+					background: transparent;
+
+					crash-text := Text {
+						x: 8px;
+						y: 8px;
+						width: parent.width - 16px;
+						text: root.message;
+						color: UiTheme.dialog-ink;
+						font-size: UiTheme.font-small;
+						horizontal-alignment: left;
+						vertical-alignment: top;
+						wrap: word-wrap;
+					}
+				}
+			}
+
+			// Option list.
+			if root.kind == DialogKind.list: list := ClamScroll {
+				x: 0px;
+				y: card.title-h;
+				width: inner.width;
+				height: card.list-h;
+				content-height: max(root.options.length * 42px, 42px);
+				step: 42px;
+				interactive: root.open;
+				tapped(x, y) => {
+					let index = floor(y / 42px);
+					if (index >= 0 && index < root.options.length) {
+						UiSound.play("button-released");
+						root.answered(root.options[index].id);
+					}
+				}
+
+				list-content := Rectangle {
+					width: parent.width;
+					height: max(root.options.length * 42px, 42px);
+					background: transparent;
+
+					VerticalLayout {
+						x: 0px;
+						y: 0px;
+						width: parent.width;
+						for option[index] in root.options: ListRow {
+							label: option.label;
+							selected: index == root.selected;
+							pressed: list.holding && floor(list.hold-y / 42px) == index;
+						}
+					}
+				}
+			}
+
+			// Footer: one A key for a message or crash dialog, A/B/X for a question.
+			if root.kind == DialogKind.message || root.kind == DialogKind.crash: DialogKey {
+				x: 0px;
+				y: inner.height - card.footer-h + 8px;
+				width: inner.width;
+				height: card.footer-h - 8px;
+				label: root.answers.length > 0 ? root.answers[0].label : "OK";
+				strong: true;
+				icon: @image-url("../../../assets/icons/actions/24/button-a.svg");
+				clicked => {
+					root.answered(root.answers.length > 0 ? root.answers[0].id : "ok");
+				}
+			}
+			if root.kind == DialogKind.question: Rectangle {
+				x: 0px;
+				y: inner.height - card.footer-h + 8px;
+				width: inner.width;
+				height: card.footer-h - 8px;
+				background: transparent;
+
+				for answer[index] in root.answers: DialogKey {
+					x: index * (parent.width / max(root.answers.length, 1));
+					y: 0px;
+					width: parent.width / max(root.answers.length, 1);
+					height: parent.height;
+					label: answer.label;
+					strong: index == 0;
+					icon: answer.glyph == "b"
+						? @image-url("../../../assets/icons/actions/24/button-b.svg")
+						: answer.glyph == "x" || index == 2
+							? @image-url("../../../assets/icons/actions/24/button-x.svg")
+							: @image-url("../../../assets/icons/actions/24/button-a.svg");
+					round-left: index == 0;
+					round-right: index == root.answers.length - 1;
+					clicked => { root.answered(answer.id); }
+				}
+			}
+
+			// The dark cancel band of a list, flush with the card's own edge.
+			if root.kind == DialogKind.list: CancelBand {
+				x: 0px;
+				y: inner.height - card.footer-h;
+				width: inner.width;
+				height: card.footer-h;
+				bottom-radius: 17px;
+				label: root.cancel-label;
+				clicked => { root.cancelled(); }
+			}
+		}
+	}
+
+	// Rotate the loading ring while it is on screen.
+	Timer {
+		interval: 32ms;
+		running: root.open && root.kind == DialogKind.loading;
+		triggered => {
+			root.spin += 12deg;
+			if (root.spin >= 360deg) {
+				root.spin = 0deg;
+			}
+		}
+	}
+}

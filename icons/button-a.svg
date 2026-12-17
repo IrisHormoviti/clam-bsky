@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 24 24"
+   version="1.1"
+   id="svg1"
+   sodipodi:docname="button-a.svg"
+   inkscape:version="1.4.4 (dcaf3e7d9e, 2026-05-05)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="7.0643734"
+     inkscape:cx="-11.041319"
+     inkscape:cy="18.826865"
+     inkscape:window-width="1780"
+     inkscape:window-height="1217"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="0"
+     inkscape:current-layer="svg1" />
+  <circle
+     cx="12"
+     cy="12"
+     r="10"
+     fill="none"
+     stroke="#2b2f33"
+     stroke-width="2"
+     id="circle1"
+     style="stroke:#000000;stroke-opacity:1" />
+  <path
+     d="M 5.9607271,17.737516 10.815489,4.3667312 h 2.404946 L 18.039302,17.737516 H 15.876645 L 13.301198,10.199624 Q 12.98712,9.2394401 12.619199,8.0997826 12.251278,6.9601251 11.739778,5.273073 h 0.565342 q -0.5115,1.6870521 -0.879421,2.8267096 -0.367921,1.1396575 -0.690973,2.0998414 l -2.6562101,7.537892 z m 2.6921044,-3.472814 v -1.696026 h 6.7033405 v 1.696026 z"
+     id="text1"
+     style="font-size:18.3781px;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans, @opsz=32,wght=500';font-variation-settings:'opsz' 32, 'wght' 500;stroke:#000000;stroke-width:0;stroke-linecap:round;stroke-linejoin:round;paint-order:markers stroke fill"
+     aria-label="A" />
+</svg>

@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 64 64"
+   version="1.1"
+   id="svg4"
+   sodipodi:docname="application-x-executable.svg"
+   inkscape:version="1.4.4 (dcaf3e7d9e, 2026-05-05)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs4">
+    <filter
+       inkscape:label="Button"
+       inkscape:menu="Bevels"
+       inkscape:menu-tooltip="Soft bevel, slightly depressed middle"
+       style="color-interpolation-filters:sRGB"
+       id="filter169"
+       x="-0.23122746"
+       y="-0.22490388"
+       width="1.4624549"
+       height="1.4498078">
+      <feGaussianBlur
+         stdDeviation="1.5"
+         result="result0"
+         id="feGaussianBlur166" />
+      <feMorphology
+         in="SourceAlpha"
+         radius="1"
+         result="result1"
+         id="feMorphology166"
+         operator="dilate" />
+      <feGaussianBlur
+         stdDeviation="2"
+         in="result1"
+         id="feGaussianBlur167" />
+      <feColorMatrix
+         values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0.3 0"
+         result="result91"
+         id="feColorMatrix167" />
+      <feComposite
+         in="result0"
+         operator="out"
+         result="result2"
+         in2="result91"
+         id="feComposite167" />
+      <feDiffuseLighting
+         surfaceScale="2.3880477"
+         id="feDiffuseLighting167"
+         diffuseConstant="1.04156196">
+        <feDistantLight
+           azimuth="263"
+           elevation="73"
+           id="feDistantLight167" />
+      </feDiffuseLighting>
+      <feBlend
+         in2="SourceGraphic"
+         mode="multiply"
+         id="feBlend167" />
+      <feComposite
+         in2="SourceAlpha"
+         operator="in"
+         result="result3"
+         id="feComposite168" />
+      <feGaussianBlur
+         stdDeviation="1"
+         in="result3"
+         result="result4"
+         id="feGaussianBlur168" />
+      <feComposite
+         in2="result3"
+         operator="atop"
+         id="feComposite169" />
+    </filter>
+    <filter
+       inkscape:collect="always"
+       style="color-interpolation-filters:sRGB"
+       id="filter190"
+       x="-0.025570938"
+       y="-0.02518985"
+       width="1.0511419"
+       height="1.0503797">
+      <feGaussianBlur
+         inkscape:collect="always"
+         stdDeviation="0.57708579"
+         id="feGaussianBlur190" />
+    </filter>
+  </defs>
+  <sodipodi:namedview
+     id="namedview4"
+     pagecolor="#ddc9c9"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     showguides="true"
+     inkscape:zoom="5.8438209"
+     inkscape:cx="32.855217"
+     inkscape:cy="49.625067"
+     inkscape:window-width="1600"
+     inkscape:window-height="1217"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="0"
+     inkscape:current-layer="svg4" />
+  <g
+     id="g190"
+     inkscape:label="bg"
+     transform="translate(0.24930345,0.62723279)">
+    <rect
+       style="font-variation-settings:'opsz' 32, 'wght' 500;mix-blend-mode:normal;fill:#000000;fill-opacity:0.28281251;fill-rule:nonzero;stroke:none;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers;filter:url(#filter190)"
+       id="rect12"
+       width="54.16328"
+       height="54.982697"
+       x="5.2993512"
+       y="6.1448927"
+       ry="9.3703146"
+       transform="matrix(1.073963,0,0,1.0496833,-3.1689164,-2.1328168)"
+       inkscape:label="shadow" />
+    <rect
+       style="font-variation-settings:'opsz' 32, 'wght' 500;fill:#ffffff;fill-opacity:1;fill-rule:nonzero;stroke:none;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers;filter:url(#filter169)"
+       id="rect1"
+       width="51.032001"
+       height="52.466858"
+       x="6.6953068"
+       y="5.2345128"
+       ry="9.1446953"
+       inkscape:highlight-color="#b3b3b3"
+       transform="matrix(1.1688722,0,0,1.1393582,-5.8135458,-4.1360114)"
+       inkscape:label="border" />
+  </g>
+  <g
+     id="g11"
+     inkscape:label="icon"
+     transform="matrix(1.0101853,0,0,1.0101853,-0.55903732,0.01854745)"
+     style="display:inline">
+    <rect
+       style="font-variation-settings:'opsz' 32, 'wght' 500;display:inline;fill:#000000;fill-opacity:0.052884;fill-rule:nonzero;stroke:none;stroke-width:1.09747;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+       id="rect169"
+       width="41.810001"
+       height="41.062405"
+       x="11.306073"
+       y="10.936741"
+       ry="6.1474724"
+       transform="matrix(1.1669969,0,0,1.1669969,-5.52047,-5.343899)" />
+    <rect
+       style="font-variation-settings:'opsz' 32, 'wght' 500;mix-blend-mode:normal;fill:#c36868;fill-opacity:0.278322;fill-rule:nonzero;stroke:none;stroke-width:1.0023;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+       id="rect187"
+       width="38.18433"
+       height="37.501564"
+       x="12.494618"
+       y="11.992747"
+       ry="5.614377"
+       transform="matrix(1.1669969,0,0,1.1669969,-5.52047,-5.343899)" />
+    <rect
+       style="font-variation-settings:'opsz' 32, 'wght' 500;mix-blend-mode:normal;fill:#7d68c3;fill-opacity:0.278322;fill-rule:nonzero;stroke:none;stroke-width:1.0023;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+       id="rect188"
+       width="38.18433"
+       height="37.501564"
+       x="13.673742"
+       y="13.249218"
+       ry="5.614377"
+       transform="matrix(1.1669969,0,0,1.1669969,-5.52047,-5.343899)" />
+    <rect
+       style="font-variation-settings:'opsz' 32, 'wght' 500;mix-blend-mode:exclusion;fill:#6bc368;fill-opacity:0.278322;fill-rule:nonzero;stroke:none;stroke-width:1.0023;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+       id="rect189"
+       width="38.18433"
+       height="37.501564"
+       x="14.143569"
+       y="11.699106"
+       ry="5.614377"
+       transform="matrix(1.1669969,0,0,1.1669969,-5.52047,-5.343899)" />
+    <rect
+       style="font-variation-settings:'opsz' 32, 'wght' 500;mix-blend-mode:normal;fill:#5bd0cb;fill-opacity:0.278322;fill-rule:nonzero;stroke:none;stroke-width:1.0023;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+       id="rect190"
+       width="38.18433"
+       height="37.501564"
+       x="12.494618"
+       y="13.548679"
+       ry="5.614377"
+       transform="matrix(1.1669969,0,0,1.1669969,-5.52047,-5.343899)" />
+  </g>
+</svg>

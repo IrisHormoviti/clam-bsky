@@ -1,0 +1,129 @@
+// The system dialog window. Every dialog is shown here, over the shell, an
+// applet or a guest; the compositor darkens the panel behind it.
+
+import { DialogAnswer, DialogKind, DialogOption, SystemDialog } from "system-dialog.slint";
+import { NumberDialog, NumberField } from "number-dialog.slint";
+import { StatusBar } from "status-bar.slint";
+import { UiTheme } from "theme.slint";
+
+export component DialogScreen inherits Window {
+	title: "clam-dialog";
+	preferred-width: 512px;
+	preferred-height: 384px;
+	background: transparent;
+
+	in-out property <bool> dialog-open: false;
+	in property <DialogKind> dialog-kind: DialogKind.message;
+	in property <string> dialog-title: "";
+	in property <string> dialog-message: "";
+	in property <image> dialog-icon;
+	in property <bool> dialog-has-icon: false;
+	in property <[DialogAnswer]> dialog-answers;
+	in property <[DialogOption]> dialog-options;
+	in property <string> dialog-cancel-label: "Cancel";
+	in property <int> dialog-selected: 0;
+	// The number picker's fields and the column the arrow keys step.
+	in property <[NumberField]> dialog-fields;
+	in-out property <int> number-current: 0;
+	// The session's status above the card, for a dialog that is the whole
+	// screen (the extended-memory overlay) rather than a prompt over an app.
+	in property <bool> dialog-status: false;
+	in property <string> status-clock: "";
+	in property <string> status-date: "";
+	in property <int> status-battery: 100;
+	in property <bool> status-charging: false;
+	in property <bool> status-wifi: true;
+	in property <bool> status-hotspot: false;
+
+	callback dialog-answered(string);
+	callback dialog-cancelled();
+	callback number-values();
+	callback number-stepped(int, int);
+	callback key(string);
+
+	public function scroll-crash(delta: length) {
+		sys.scroll-crash(delta);
+	}
+
+	public function reset-crash-scroll() {
+		sys.reset-crash-scroll();
+	}
+
+	sys := SystemDialog {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		// A number picker owns the window instead of the message card.
+		open: root.dialog-open && root.dialog-fields.length == 0;
+		kind: root.dialog-kind;
+		title: root.dialog-title;
+		message: root.dialog-message;
+		icon: root.dialog-icon;
+		has-icon: root.dialog-has-icon;
+		answers: root.dialog-answers;
+		options: root.dialog-options;
+		cancel-label: root.dialog-cancel-label;
+		selected: root.dialog-selected;
+		answered(id) => { root.dialog-answered(id); }
+		cancelled => { root.dialog-cancelled(); }
+	}
+
+	// The status strip sits on the top edge of the panel, above the card. It
+	// is only carried by a dialog that stands in for the Home Menu, so a
+	// prompt over an app keeps its plain card.
+	if root.dialog-status && root.dialog-open: Rectangle {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: 30px;
+		background: UiTheme.dialog-panel-top;
+		border-width: 1px;
+		border-color: UiTheme.hairline;
+
+		StatusBar {
+			x: 0px;
+			y: 0px;
+			width: parent.width;
+			height: parent.height;
+			backdrop: UiTheme.dialog-panel-top;
+			clock: root.status-clock;
+			date: root.status-date;
+			battery: root.status-battery;
+			charging: root.status-charging;
+			wifi: root.status-wifi;
+			hotspot: root.status-hotspot;
+		}
+	}
+
+	NumberDialog {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		open: root.dialog-open && root.dialog-fields.length > 0;
+		title: root.dialog-title;
+		fields: root.dialog-fields;
+		current <=> root.number-current;
+		stepped(field, delta) => { root.number-stepped(field, delta); }
+		escaped => { root.dialog-cancelled(); }
+		accepted => { root.number-values(); }
+	}
+
+	public function grab-keyboard() { keys.focus(); }
+
+	keys := FocusScope {
+		key-pressed(event) => {
+			if (event.repeat) { return accept; }
+			if (event.text == Key.LeftArrow) { root.key("left"); return accept; }
+			if (event.text == Key.RightArrow) { root.key("right"); return accept; }
+			if (event.text == Key.UpArrow) { root.key("up"); return accept; }
+			if (event.text == Key.DownArrow) { root.key("down"); return accept; }
+			if (event.text == Key.Return) { root.key("return"); return accept; }
+			if (event.text == Key.Escape) { root.key("escape"); return accept; }
+			if (event.text == Key.Backspace) { root.key("backspace"); return accept; }
+			root.key(event.text);
+			return accept;
+		}
+	}
+}

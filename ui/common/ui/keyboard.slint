@@ -1,0 +1,270 @@
+// The system keyboard's surface.
+//
+// The keyboard owns the whole bottom panel while a text field is focused. It
+// is a `Window` because the process presents it itself (see `ui/keyboard`),
+// but all input is handled there too: this component only draws. The keys and
+// the text view use the same `Key` faces and `UiTheme` tokens as the shell's
+// dialogs, so the keyboard cannot drift from the rest of the system.
+
+import { UiTheme } from "theme.slint";
+import { InkIcon } from "../hishell-toolkit/ui/icon.slint";
+import { Key, KeyFace, Caret } from "controls.slint";
+
+export { UiTheme } from "theme.slint";
+
+// The keyboard's own role for a key, mapped onto a shared face.
+export enum KeyboardKeyFace {
+	letter,
+	modifier,
+	action,
+	cancel,
+	accept,
+}
+
+// A key that draws a glyph instead of a character. Every glyph is a
+// monochrome asset from `assets/icons`, tinted to the key's label colour.
+export enum KeyboardSymbol {
+	none,
+	shift,
+	backspace,
+	enter,
+	copy,
+	paste,
+}
+
+export struct KeyboardKey {
+	x: length,
+	y: length,
+	w: length,
+	h: length,
+	label: string,
+	symbol: KeyboardSymbol,
+	face: KeyboardKeyFace,
+	corner-tl: bool,
+	corner-tr: bool,
+	corner-bl: bool,
+	corner-br: bool,
+}
+
+global KeyboardGlyphs {
+	in property <image> shift: @image-url("../../../assets/icons/actions/24/arrow-up.svg");
+	in property <image> backspace: @image-url("../../../assets/icons/actions/24/edit-clear.svg");
+	in property <image> enter: @image-url("../../../assets/icons/actions/24/key-enter.svg");
+	in property <image> copy: @image-url("../../../assets/icons/actions/24/edit-copy.svg");
+	in property <image> paste: @image-url("../../../assets/icons/actions/24/edit-paste.svg");
+	in property <image> eye: @image-url("../../../assets/icons/actions/24/view-visible.svg");
+	in property <image> eye-off: @image-url("../../../assets/icons/actions/24/view-hidden.svg");
+}
+
+// One key of the grid. It is a separate component so the pressed key can be
+// drawn as a second instance on top, without touching the model (changing
+// model data makes Slint re-instantiate the whole repeater).
+component KeyView inherits Key {
+	in property <KeyboardKey> data;
+	in property <bool> down: false;
+
+	x: data.x;
+	y: data.y;
+	width: data.w;
+	height: data.h;
+	interactive: false;
+	pressed: root.down;
+	shadow: false;
+	radius: data.face == KeyboardKeyFace.cancel || data.face == KeyboardKeyFace.accept
+		? 18px
+		: 6px;
+	all-corners: data.face != KeyboardKeyFace.cancel && data.face != KeyboardKeyFace.accept;
+	// The Cancel/OK bar is flush with the screen edges: square corners.
+	round-left: false;
+	round-right: false;
+	corner-radius: 16px;
+	round-tl: data.corner-tl;
+	round-tr: data.corner-tr;
+	round-bl: data.corner-bl;
+	round-br: data.corner-br;
+	face: data.face == KeyboardKeyFace.action || data.face == KeyboardKeyFace.accept
+		? KeyFace.accent
+		: data.face == KeyboardKeyFace.cancel ? KeyFace.dark : KeyFace.light;
+	has-icon: data.symbol != KeyboardSymbol.none;
+	icon: data.symbol == KeyboardSymbol.shift
+		? KeyboardGlyphs.shift
+		: data.symbol == KeyboardSymbol.backspace
+			? KeyboardGlyphs.backspace
+			: data.symbol == KeyboardSymbol.enter
+				? KeyboardGlyphs.enter
+				: data.symbol == KeyboardSymbol.copy
+					? KeyboardGlyphs.copy
+					: KeyboardGlyphs.paste;
+	// Every key icon is a monochrome asset: tint it to the key's own label
+	// colour.
+	icon-tinted: true;
+	icon-color: data.face == KeyboardKeyFace.letter || data.face == KeyboardKeyFace.modifier
+		? UiTheme.ink
+		: data.face == KeyboardKeyFace.cancel ? #ffffff : UiTheme.accent-text;
+	icon-size: data.face == KeyboardKeyFace.letter || data.face == KeyboardKeyFace.modifier
+		? 44px
+		: 48px;
+	label: data.label;
+	label-color: data.face == KeyboardKeyFace.letter || data.face == KeyboardKeyFace.modifier
+		? UiTheme.ink
+		: data.face == KeyboardKeyFace.cancel ? #ffffff : UiTheme.accent-text;
+	label-size: data.face == KeyboardKeyFace.cancel || data.face == KeyboardKeyFace.accept
+		? 2 * UiTheme.font-large
+		: 2 * UiTheme.font-body;
+	strong: data.face == KeyboardKeyFace.accept;
+}
+
+// The panel's fixed geometry, in the physical pixels the compositor shows.
+export component KeyboardScreen inherits Window {
+	private property <length> view-height: 190px;
+	private property <length> bar-height: 96px;
+	private property <length> card-margin: 10px;
+	private property <length> card-radius: 18px;
+
+	in property <[KeyboardKey]> keys;
+	// The key under the finger and the shift key when shift is locked. These
+	// are drawn as overlays, not through the model.
+	in property <KeyboardKey> pressed-key;
+	in property <bool> pressed-visible: false;
+	in property <KeyboardKey> locked-key;
+	in property <bool> locked-visible: false;
+	in property <string> text;
+	in property <string> placeholder;
+	in property <bool> masked;
+	// The reveal toggle only exists for a secret text-entry request.
+	in property <bool> show-reveal;
+	in property <bool> revealed;
+	// The caret's own position, tracked from the text input and drawn in the
+	// accent colour (the built-in caret is the text colour and one pixel wide).
+	in-out property <length> caret-x: 0px;
+	in-out property <length> caret-y: 0px;
+	// How far a long line is shifted left so the caret stays inside the text
+	// view. Slint's single-line input clips; it does not scroll itself.
+	private property <length> scroll-x: 0px;
+	private property <length> text-left: 36px;
+	private property <length> text-right: 36px + (root.show-reveal ? 108px : 36px);
+	private property <length> caret-margin: 12px;
+
+	changed caret-x => { root.keep_caret_visible(); }
+	changed text => { root.keep_caret_visible(); }
+	changed show-reveal => { root.keep_caret_visible(); }
+
+	function keep_caret_visible() {
+		let caret = root.text-left + root.caret-x - root.scroll-x;
+		let left-bound = root.text-left + root.caret-margin;
+		let right-bound = root.width - root.text-right - root.caret-margin;
+		if (caret > right-bound) {
+			root.scroll-x = root.text-left + root.caret-x - right-bound;
+		} else if (caret < left-bound) {
+			root.scroll-x = max(0px, root.text-left + root.caret-x - left-bound);
+		}
+	}
+
+	// The typed text and its caret. The caret is Slint's own, so it follows
+	// the font the theme selected; Rust pushes the text and cursor in.
+	public function set-input(value: string, cursor: int) {
+		field.text = value;
+		field.set-selection-offsets(cursor, cursor);
+		if !field.has-focus {
+			field.focus();
+		}
+	}
+
+	background: UiTheme.panel;
+	width: 1024px;
+	height: 768px;
+
+	// The text view along the top.
+	view := Rectangle {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: root.view-height;
+		background: UiTheme.bar;
+
+		field := TextInput {
+			x: root.text-left - root.scroll-x;
+			y: 0px;
+			width: parent.width - root.text-left - root.text-right + root.scroll-x;
+			height: parent.height;
+			font-size: 2 * UiTheme.font-title;
+			color: UiTheme.ink;
+			vertical-alignment: center;
+			single-line: true;
+			read-only: true;
+			input-type: root.masked ? InputType.password : InputType.text;
+			// The built-in caret is one pixel of the text colour; the accent
+			// caret below replaces it.
+			text-cursor-width: 0px;
+			cursor-position-changed(position) => {
+				root.caret-x = position.x;
+				root.caret-y = position.y;
+			}
+		}
+		// The caret: accent-coloured, 5 px wide, and blinking on the shared
+		// rhythm the editor's own caret uses.
+		Caret {
+			x: field.x + root.caret-x;
+			y: field.y + root.caret-y;
+		}
+		if root.text == "": Text {
+			x: 36px;
+			y: 0px;
+			width: parent.width - 36px - (root.show-reveal ? 108px : 36px);
+			height: parent.height;
+			text: root.placeholder;
+			color: UiTheme.ink-muted;
+			font-size: 2 * UiTheme.font-title;
+			vertical-alignment: center;
+			overflow: elide;
+			wrap: no-wrap;
+		}
+
+		// The reveal toggle: monochrome, so it is tinted to the text colour.
+		if root.show-reveal: InkIcon {
+			x: parent.width - 36px - 56px;
+			y: (parent.height - 56px) / 2;
+			width: 56px;
+			height: 56px;
+			source: root.revealed ? KeyboardGlyphs.eye-off : KeyboardGlyphs.eye;
+			ink: UiTheme.ink;
+		}
+	}
+
+	// The card the keys sit in, and the keys themselves. They only change when
+	// the grid is rebuilt (shift, caps or the symbols page), so the whole block
+	// is cached in a layer: a key press then repaints the layer and the two
+	// overlays below, instead of every key.
+	Rectangle {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		background: transparent;
+		cache-rendering-hint: true;
+
+		Rectangle {
+			x: root.card-margin;
+			y: root.view-height + root.card-margin;
+			width: parent.width - root.card-margin * 2;
+			height: parent.height - root.view-height - root.bar-height - root.card-margin * 2;
+			border-radius: root.card-radius;
+			background: UiTheme.sky-bottom;
+		}
+
+		for key in root.keys: KeyView {
+			data: key;
+		}
+	}
+
+	// The pressed key and the locked shift are separate items on top, so a
+	// press repaints only those keys.
+	if root.pressed-visible: KeyView {
+		data: root.pressed-key;
+		down: true;
+	}
+	if root.locked-visible: KeyView {
+		data: root.locked-key;
+		down: true;
+	}
+}

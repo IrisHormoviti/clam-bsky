@@ -1,0 +1,9 @@
+// The one `UiSound` global the whole skin plays through.
+//
+// Every control that makes a sound imports it from here rather than from the
+// toolkit directly, and the applet host re-exports this same document to bind
+// playback. One module means one global: a path spelled two ways (the skin's
+// legacy `hishell-toolkit/ui` link and the installed `ui/toolkit` copy) is two
+// globals to the compiler, and the applet's binding would land on neither.
+
+export { UiSound } from "../hishell-toolkit/ui/theme.slint";

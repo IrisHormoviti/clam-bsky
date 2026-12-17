@@ -1,0 +1,86 @@
+// The shell theme tokens. Rust can override any of these at startup; the
+// defaults are sampled from the EUR HOME menu reference in docs/.
+
+export global UiTheme {
+	// The default shell theme is neutral and almost white: the grid is a
+	// pale sky, the tiles are white and the keys are light grey.
+	in-out property <color> sky-top: #f4f3f0;
+	in-out property <color> sky-bottom: #e8e6e2;
+	// The manifest's variant. The tokens carry the colours; this only tells a
+	// surface that paints its own artwork which way round it is (the top
+	// screen's wallpaper checker is pale on a light theme).
+	in-out property <bool> dark: false;
+	in-out property <color> panel: #fbfbf9;
+	in-out property <color> panel-border: #ffffff;
+	in-out property <color> bar: #f1f1f1;
+	in-out property <color> bar-selected: #ffffff;
+	in-out property <color> accent: #35d67f;
+	in-out property <color> accent-strong: #ffb300;
+	// Readable text and glyphs drawn on the accent.
+	in-out property <color> accent-text: #ffffff;
+	in-out property <color> ink: #33383d;
+	in-out property <color> ink-muted: #798087;
+	// Readable text and glyphs for a surface the wallpaper does not light.
+	in-out property <color> ink-on-dark: #f4f6f7;
+	in-out property <length> bottom-bar-height: 46px;
+	in-out property <length> edit-bar-height: 148px;
+	in-out property <length> header-height: 56px;
+	// Breathing room between the screen edge and the grid container.
+	in-out property <length> grid-margin: 6px;
+	// The smallest design canvas the shell lays a panel out on. A window that
+	// reports less than this is laid out at the minimum instead of being
+	// scaled below it: the compositor can hand the shell a window at its
+	// pre-scale size for the first frames after an output scale arrives.
+	in-out property <length> min-width: 512px;
+	in-out property <length> min-height: 384px;
+	in-out property <length> dock-height: 56px;
+	in-out property <length> card-radius: 14px;
+	// The type ladder. Every text size in the shell and its applets names one
+	// of these roles; the active theme's [Fonts] set them all.
+	in-out property <length> font-micro: 11px;
+	in-out property <length> font-caption: 13px;
+	in-out property <length> font-small: 15px;
+	in-out property <length> font-body: 17px;
+	in-out property <length> font-large: 20px;
+	in-out property <length> font-title: 23px;
+	in-out property <length> font-heading: 30px;
+	in-out property <length> font-banner: 54px;
+	// Settings surfaces. The panel is a near-white card, the keys
+	// are raised grey plates, and the selected segment is the theme accent.
+	in-out property <color> dialog-panel-top: #fcfcfc;
+	in-out property <color> dialog-panel-bottom: #e4e4e4;
+	in-out property <color> dialog-header-top: #ffffff;
+	in-out property <color> dialog-header-bottom: #ededed;
+	in-out property <color> dialog-key-top: #fbfbfb;
+	in-out property <color> dialog-key-bottom: #d8d8d8;
+	in-out property <color> dialog-key-edge: #8f8f8f;
+	// A raised plate's lit top edge, and the face it turns into while held.
+	in-out property <color> dialog-key-rim: #ffffff;
+	in-out property <color> dialog-key-pressed-top: #c9c5d2;
+	in-out property <color> dialog-key-pressed-bottom: #e9e7ee;
+	// A divider or panel outline. Unlike the rim it is darker than the panel
+	// in both variants, so it reads on light and dark sheets alike.
+	in-out property <color> hairline: #dedcd8;
+	in-out property <color> scroll-track: #e9e7ee;
+	in-out property <color> scroll-thumb-top: #ffffff;
+	in-out property <color> scroll-thumb-bottom: #f2f0f7;
+	in-out property <color> scroll-thumb-edge: #c9c5d2;
+	in-out property <color> dialog-groove-top: #b9b9b9;
+	in-out property <color> dialog-groove-bottom: #d9d9d9;
+	in-out property <color> dialog-select-top: #b8f8d6;
+	in-out property <color> dialog-select-bottom: #3ccd86;
+	in-out property <color> dialog-ink: #222222;
+	in-out property <color> dialog-muted: #666666;
+	// The backdrop of a settings applet: the dark plate the reference menus
+	// sit on, with white cards and light keys above it. It stays dark in a
+	// light theme, so the applets read like the reference screens.
+	in-out property <color> menu-canvas: #3b3b3b;
+	// The soft shadow a floating folder casts on the view it covers. The
+	// folder behind stays legible instead of being dimmed by a scrim.
+	in-out property <color> window-shadow: #00000059;
+	in-out property <duration> open-motion: 260ms;
+	in-out property <duration> bar-motion: 220ms;
+	in-out property <duration> dialog-motion: 160ms;
+}
+
+// One key in the expanded bar's edit row.

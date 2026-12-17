@@ -1,0 +1,119 @@
+// Shared design tokens and the plain data contract for Hishell views.
+
+export global Theme {
+	in-out property <color> background: #ffffff;
+	in-out property <color> surface: #f4f5f7;
+	in-out property <color> surface-strong: #ffffff;
+	in-out property <color> text: #1c1d20;
+	in-out property <color> text-muted: #71737a;
+	in-out property <color> outline: #d7d9df;
+	in-out property <color> accent: #3478f6;
+	in-out property <color> accent-text: #ffffff;
+	in-out property <color> danger: #d33b3b;
+	in-out property <color> shadow: #20000000;
+	in-out property <length> radius-card: 12px;
+	in-out property <length> radius-button: 8px;
+	in-out property <length> spacing-small: 4px;
+	in-out property <length> spacing: 8px;
+	in-out property <length> spacing-large: 16px;
+	// The type ladder shared with the shell's own tokens.
+	in-out property <length> font-micro: 11px;
+	in-out property <length> font-caption: 13px;
+	in-out property <length> font-small: 15px;
+	in-out property <length> font-body: 17px;
+	in-out property <length> font-large: 20px;
+	in-out property <length> font-title: 23px;
+	in-out property <length> font-heading: 30px;
+	in-out property <length> font-banner: 54px;
+	in-out property <duration> motion-fast: 100ms;
+	in-out property <duration> motion: 240ms;
+	in-out property <bool> reduce-motion: false;
+}
+
+export enum SlotKind {
+	file,
+	folder,
+	application,
+	link,
+	special,
+}
+
+// A control entry draws its own widget instead of the item's icon: a radio
+// mark in a choice folder, or a read-only value on the right of a row.
+export enum SlotControl {
+	none,
+	radio,
+	// A read-only value, drawn on the right of a list row.
+	value,
+}
+
+export struct ActionButton {
+	id: string,
+	title: string,
+	icon: image,
+	icon-only: bool,
+	enabled: bool,
+	visible: bool,
+	shortcut: string,
+}
+
+export struct SlotItem {
+	id: string,
+	/// The item's path. A direct control reports this instead of the model
+	/// id, so a provider reload cannot leave it pointing at a stale row.
+	path: string,
+	title: string,
+	subtitle: string,
+	icon: image,
+	has-icon: bool,
+	kind: SlotKind,
+	x: length,
+	y: length,
+	width: length,
+	height: length,
+	icon-size: length,
+	label-height: length,
+	label-beside: bool,
+	focused: bool,
+	loading: bool,
+	badge: string,
+	// A live download, copy or move. The icon is drawn faded and the part of
+	// it before `progress-fraction` is drawn fully opaque.
+	progress-active: bool,
+	progress-fraction: float,
+	progress-label: string,
+	progress-paused: bool,
+	// A settings control. The list draws these on the right of the row and
+	// the grid draws them in place of the icon.
+	control: SlotControl,
+	control-on: bool,
+	control-value: string,
+}
+
+export struct PathSegment {
+	title: string,
+	path: string,
+	// Draws the crumb in the theme accent instead of the ordinary ink.
+	accent: bool,
+}
+
+// A custom-group heading inside a folder view.
+export struct GroupHeader {
+	title: string,
+	x: length,
+	y: length,
+	width: length,
+	height: length,
+	rotated: bool,
+}
+
+// Four corner brackets that follow the focused slot. This is the generic
+// version of the old QML FocusBorder: a single shared visual language that
+// breathes twice when the cursor lands, instead of a static outline.
+
+// Event sounds. A control reports what the user did; the frontend decides
+// whether anyone is listening, so a skin used without a sound system still
+// works and needs no knowledge of this global.
+export global UiSound {
+	callback play(string);
+}

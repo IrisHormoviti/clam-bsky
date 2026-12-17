@@ -1,0 +1,734 @@
+// File slots and the scrolling surfaces that place them.
+
+import { Theme, UiSound, SlotItem, SlotControl, GroupHeader } from "theme.slint";
+import { FocusBorder } from "focus.slint";
+
+// The radio selection mark. A flat ring fills in when the item is the
+// folder's chosen value. A host with its own palette can override the four
+// colours; the defaults are the toolkit theme.
+export component RadioMark inherits Rectangle {
+	in property <bool> selected: false;
+	in property <color> accent: Theme.accent;
+	in property <color> face-top: Theme.surface-strong;
+	in property <color> face-bottom: Theme.surface;
+	in property <color> outline: Theme.outline;
+
+	width: 24px;
+	height: 24px;
+	border-radius: 12px;
+	background: @linear-gradient(180deg, root.face-top 0%, root.face-bottom 100%);
+	border-width: 2px;
+	border-color: root.selected ? root.accent.darker(0.3) : root.outline;
+
+	if root.selected: Rectangle {
+		x: (parent.width - self.width) / 2;
+		y: (parent.height - self.height) / 2;
+		width: 10px;
+		height: 10px;
+		border-radius: 5px;
+		background: @linear-gradient(180deg, root.accent.darker(0.12) 0%, root.accent 100%);
+	}
+}
+
+export component FileSlot inherits Rectangle {
+	in property <SlotItem> slot;
+	in property <length> corner: Theme.radius-card;
+	in property <bool> dimmed: false;
+	in property <bool> externally-pressed: false;
+	in property <bool> draggable: false;
+	// The scale applied to the whole canvas. `absolute-position` is mapped
+	// through it, but `mouse-x`/`mouse-y` are local and must not be scaled;
+	// dividing the sum would report a point offset from the finger.
+	in property <float> ui-scale: 1.0;
+	callback clicked(string);
+	callback activated(string);
+	callback scrolled(length, length);
+	callback scroll-ended();
+	callback drag-started(string, length, length);
+	callback drag-moved(string, length, length);
+	callback drag-dropped(string, length, length);
+	callback drag-cancelled(string);
+
+	property <length> drag-x;
+	property <length> drag-y;
+	property <bool> dragging;
+	property <bool> moved;
+	property <bool> lifted;
+	property <bool> held;
+	property <length> travel;
+	property <bool> is-pressed: touch.pressed || root.externally-pressed;
+	// A radio keeps its icon and marks the selection with a container around
+	// the whole slot.
+	property <bool> radio-selected: slot.control == SlotControl.radio && slot.control-on;
+
+	width: slot.width;
+	height: slot.height;
+	background: transparent;
+	opacity: root.dimmed ? 0.26 : 1;
+
+	// Folder refreshes (delete, zoom, free reposition, drop) update the slot
+	// rectangles in place; the items glide to their new cells instead of
+	// jumping.
+	animate x { duration: Theme.motion; easing: ease-out; }
+	animate y { duration: Theme.motion; easing: ease-out; }
+	animate opacity { duration: Theme.motion-fast; easing: ease-out; }
+
+	hold-timer := Timer {
+		interval: 420ms;
+		running: root.dragging && !root.moved && !root.held && !root.lifted && root.draggable;
+		triggered => {
+			root.held = true;
+			root.lifted = true;
+			root.moved = true;
+			root.drag-started(
+				root.slot.id,
+				root.absolute-position.x / root.ui-scale + root.drag-x,
+				root.absolute-position.y / root.ui-scale + root.drag-y
+			);
+		}
+	}
+
+	in property <bool> show-focus: true;
+	in property <bool> focused: slot.focused && root.show-focus;
+
+	// A radio choice keeps its icon; the selected one sits inside an accent
+	// container. The container is always present for a radio row so the
+	// selection can fade between choices.
+	if slot.control == SlotControl.radio: Rectangle {
+		x: 3px;
+		y: 3px;
+		width: root.width - 6px;
+		height: root.height - 6px;
+		border-radius: Theme.radius-card;
+		background: Theme.accent.transparentize(0.85);
+		border-width: 2px;
+		border-color: Theme.accent;
+		opacity: root.radio-selected ? 1 : 0;
+
+		animate opacity { duration: Theme.motion; easing: ease-out; }
+	}
+
+	// The art and the label sit directly on the slot. A full-size transparent
+	// wrapper per slot is another tree node and geometry pass for every visible
+	// icon, and a small grid shows over a hundred of them.
+	// No `cache-rendering-hint` either: a layer is baked at its on-screen size,
+	// so the folder panel scaling every frame of the open and close animations
+	// rebakes it per frame; measured on the Mali GPU that is 50-100 ms a frame
+	// against 10-13 ms for painting the slots directly.
+	icon-image := Image {
+		x: root.slot.label-beside
+			? 8px
+			: (root.width - root.slot.icon-size) / 2;
+		y: (root.height - root.slot.label-height - root.slot.icon-size) / 2;
+		width: root.slot.icon-size;
+		height: root.slot.icon-size;
+		source: root.slot.icon;
+		image-fit: contain;
+		image-rendering: pixelated;
+		visible: root.slot.has-icon && !root.slot.loading;
+		opacity: root.slot.progress-active ? 0.28 : (root.is-pressed ? 0.65 : 1);
+		transform-scale-x: root.is-pressed ? 0.96 : 1;
+		transform-scale-y: root.is-pressed ? 0.96 : 1;
+
+		animate opacity { duration: Theme.motion-fast; easing: ease-out; }
+		animate transform-scale-x { duration: Theme.motion-fast; easing: ease-out; }
+		animate transform-scale-y { duration: Theme.motion-fast; easing: ease-out; }
+	}
+
+	// The completed part of the icon is the same art at full opacity. A
+	// clipped copy gives the 3DS-style "filled in" progress picture.
+	if root.slot.progress-active && root.slot.has-icon && !root.slot.loading: Rectangle {
+		x: icon-image.x;
+		y: icon-image.y;
+		width: max(0px, min(
+			root.slot.icon-size * root.slot.progress-fraction,
+			root.slot.icon-size
+		));
+		height: root.slot.icon-size;
+		clip: true;
+		background: transparent;
+
+		Image {
+			x: 0px;
+			y: 0px;
+			width: root.slot.icon-size;
+			height: root.slot.icon-size;
+			source: root.slot.icon;
+			image-fit: contain;
+			image-rendering: pixelated;
+		}
+	}
+
+	if root.slot.loading: Rectangle {
+		x: (root.width - root.slot.icon-size) / 2 + root.slot.icon-size * 0.28;
+		y: (root.height - root.slot.label-height - root.slot.icon-size) / 2 + root.slot.icon-size * 0.28;
+		width: root.slot.icon-size * 0.44;
+		height: root.slot.icon-size * 0.44;
+		border-radius: root.slot.icon-size * 0.22;
+		background: Theme.outline;
+		opacity: root.is-pressed ? 0.5 : 0.35;
+	}
+
+	if slot.label-beside && !root.slot.loading: Text {
+		x: icon-image.x + icon-image.width + 8px;
+		y: 0;
+		width: max(0px, root.width - self.x - 6px);
+		height: root.height;
+		text: slot.title;
+		color: Theme.text;
+		font-size: Theme.font-body;
+		horizontal-alignment: left;
+		vertical-alignment: center;
+		overflow: elide;
+		wrap: no-wrap;
+		opacity: root.is-pressed ? 0.65 : 1;
+	}
+	if !slot.label-beside && slot.label-height > 0: Text {
+		x: 2px;
+		y: root.height - root.slot.label-height - 1px;
+		width: root.width - 4px;
+		height: root.slot.label-height;
+		text: slot.title;
+		color: Theme.text;
+		font-size: Theme.font-body;
+		horizontal-alignment: center;
+		vertical-alignment: top;
+		overflow: elide;
+		wrap: word-wrap;
+		opacity: root.is-pressed ? 0.65 : 1;
+	}
+
+	touch := TouchArea {
+		pointer-event(event) => {
+			if (event.kind == PointerEventKind.down) {
+				UiSound.play("button-pressed");
+				root.drag-x = self.mouse-x;
+				root.drag-y = self.mouse-y;
+				root.travel = 0px;
+				root.dragging = true;
+				root.moved = false;
+				root.lifted = false;
+				root.held = false;
+			} else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+				UiSound.play("button-released");
+				if (root.lifted) {
+					if (event.kind != PointerEventKind.cancel) {
+						// A cancel means the pointer left this slot's clipped
+						// bounds. Keep the gesture alive: the full-canvas drag
+						// layer in the screen continues it.
+						root.drag-dropped(
+							root.slot.id,
+							root.absolute-position.x / root.ui-scale + self.mouse-x,
+							root.absolute-position.y / root.ui-scale + self.mouse-y
+						);
+					}
+				} else if (root.dragging) {
+					root.scroll-ended();
+				}
+				root.dragging = false;
+				root.lifted = false;
+				root.held = false;
+			}
+		}
+		moved => {
+			if (root.dragging) {
+				if (root.lifted) {
+					root.drag-moved(
+						root.slot.id,
+						root.absolute-position.x / root.ui-scale + self.mouse-x,
+						root.absolute-position.y / root.ui-scale + self.mouse-y
+					);
+				} else {
+					let dx = root.drag-x - self.mouse-x;
+					let dy = root.drag-y - self.mouse-y;
+					// Match the main view's touch slop: a finger wanders a
+					// few pixels, and cancelling the hold on that makes the
+					// dock very hard to drag from.
+					root.travel += abs(dx) + abs(dy);
+					if (root.travel > 12px) {
+						root.moved = true;
+						root.scrolled(dx, dy);
+					}
+					root.drag-x = self.mouse-x;
+					root.drag-y = self.mouse-y;
+				}
+			}
+		}
+		// A tap on the focused item opens it; a double tap therefore focuses
+		// and then opens. Do not also handle double-clicked, or the first
+		// click of a double click would open the item and the second would
+		// open it again.
+		clicked => { if (!root.moved) { root.clicked(root.slot.id); } }
+	}
+}
+
+// The scrolling surface. `items` is the visible (plus overscan) subset; the
+// caller supplies the absolute content offsets and the slot rectangles.
+
+export component ListRow inherits Rectangle {
+	in property <SlotItem> slot;
+	in property <bool> dimmed: false;
+	in property <bool> externally-pressed: false;
+	callback clicked(string);
+	callback activated(string);
+	callback scrolled(length, length);
+	callback scroll-ended();
+
+	property <length> drag-x;
+	property <length> drag-y;
+	property <length> travel;
+	property <bool> dragging;
+	property <bool> moved;
+	property <bool> is-pressed: touch.pressed || root.externally-pressed;
+	// The control sits on the right edge; a plain row keeps the full width
+	// for its title and subtitle.
+	property <bool> has-control: slot.control != SlotControl.none;
+	property <length> control-width: slot.control == SlotControl.radio ? 30px
+		: slot.control == SlotControl.value ? 150px
+		: 0px;
+
+	width: slot.width;
+	height: slot.height;
+	background: root.is-pressed ? Theme.outline : (slot.focused ? Theme.surface : transparent);
+	border-radius: 7px;
+	opacity: root.dimmed ? 0.26 : 1;
+
+	animate x { duration: Theme.motion; easing: ease-out; }
+	animate y { duration: Theme.motion; easing: ease-out; }
+	animate background { duration: Theme.motion-fast; easing: ease-out; }
+	animate opacity { duration: Theme.motion-fast; easing: ease-out; }
+
+	touch := TouchArea {
+		pointer-event(event) => {
+			if (event.kind == PointerEventKind.down) {
+				UiSound.play("button-pressed");
+				root.drag-x = self.mouse-x;
+				root.drag-y = self.mouse-y;
+				root.travel = 0px;
+				root.dragging = true;
+				root.moved = false;
+			} else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+				UiSound.play("button-released");
+				if (root.dragging) {
+					root.scroll-ended();
+				}
+				root.dragging = false;
+			}
+		}
+		moved => {
+			if (root.dragging) {
+				let dx = root.drag-x - self.mouse-x;
+				let dy = root.drag-y - self.mouse-y;
+				root.travel += abs(dx) + abs(dy);
+				if (root.travel > 8px) {
+					root.moved = true;
+					root.scrolled(dx, dy);
+				}
+				root.drag-x = self.mouse-x;
+				root.drag-y = self.mouse-y;
+			}
+		}
+		// A tap on the focused item opens it; a double tap therefore focuses
+		// and then opens. Do not also handle double-clicked, or the first
+		// click of a double click would open the item and the second would
+		// open it again.
+		clicked => { if (!root.moved) { root.clicked(root.slot.id); } }
+	}
+
+	// Not `cache-rendering-hint`: a list shows only the rows near the
+	// viewport, and the model slides by a row at a time as it scrolls, so a
+	// cached layer per row is allocated and thrown away on every step. Drawing
+	// the handful of visible rows costs less than that churn.
+	row-content := Rectangle {
+		x: 0;
+		y: 0;
+		width: root.width;
+		height: root.height;
+		background: transparent;
+
+		icon := Rectangle {
+			x: 6px;
+			y: (root.height - 28px) / 2;
+			width: 28px;
+			height: 28px;
+			border-radius: 6px;
+			background: Theme.surface-strong;
+
+			if slot.has-icon: Image {
+				x: 3px;
+				y: 3px;
+				width: 22px;
+				height: 22px;
+				source: slot.icon;
+				image-fit: contain;
+				image-rendering: pixelated;
+				opacity: root.slot.progress-active ? 0.28 : 1;
+			}
+			if slot.progress-active && slot.has-icon: Rectangle {
+				x: 3px;
+				y: 3px;
+				width: max(0px, min(22px * root.slot.progress-fraction, 22px));
+				height: 22px;
+				clip: true;
+				background: transparent;
+
+				Image {
+					x: 0px;
+					y: 0px;
+					width: 22px;
+					height: 22px;
+					source: root.slot.icon;
+					image-fit: contain;
+					image-rendering: pixelated;
+				}
+			}
+		}
+
+		VerticalLayout {
+			x: 42px;
+			y: 2px;
+			width: max(0px, root.width - 48px - root.control-width);
+			height: root.height - 4px;
+			spacing: 0px;
+			alignment: center;
+			Text {
+				text: slot.title;
+				color: Theme.text;
+				font-size: Theme.font-body;
+				overflow: elide;
+				wrap: no-wrap;
+			}
+			if slot.subtitle != "": Text {
+				text: slot.subtitle;
+				color: Theme.text-muted;
+				font-size: Theme.font-caption;
+				overflow: elide;
+				wrap: no-wrap;
+			}
+		}
+	}
+
+	// The value column. A radio mark is centered in it; a read-only value is
+	// right-aligned so it lines up with the row edge.
+	control-area := Rectangle {
+		x: root.width - self.width - 8px;
+		y: 0px;
+		width: root.control-width;
+		height: root.height;
+		visible: root.has-control;
+		background: transparent;
+
+		if slot.control == SlotControl.radio: RadioMark {
+			x: (parent.width - self.width) / 2;
+			y: (parent.height - self.height) / 2;
+			selected: slot.control-on;
+		}
+		// A read-only value sits on the right of its row.
+		if slot.control == SlotControl.value: Text {
+			x: 0px;
+			y: 0px;
+			width: parent.width;
+			height: parent.height;
+			text: slot.control-value;
+			color: Theme.text-muted;
+			font-size: Theme.font-caption;
+			horizontal-alignment: right;
+			vertical-alignment: center;
+			overflow: elide;
+			wrap: no-wrap;
+		}
+	}
+}
+
+// One surface for every folder view. Grid (`FileSlot`) and list (`ListRow`)
+// share the scrolling content, the headers, the viewport and the focus pulse,
+// and pick their row by `list-mode`, so there is one folder view to keep
+// working. The shell hands it only the rows near the viewport.
+// The focus brackets on one slot. Their position animates, so a view that
+// changed folder draws a fresh instance: a new element starts at the cursor's
+// slot instead of sliding in from the folder that was left.
+component ViewFocus inherits FocusBorder {
+	in property <length> slot-x: 0px;
+	in property <length> slot-y: 0px;
+	in property <length> slot-width: 0px;
+	in property <length> slot-height: 0px;
+	// The breath lives on the border, not on the whole folder view: the
+	// animated property then dirties the focused slot instead of the panel.
+	// A folder change creates a fresh border, which starts its breath again.
+	in property <bool> pulsing: true;
+	in-out property <float> breath: 1;
+
+	pulse: root.breath;
+	animate breath { duration: 760ms; easing: ease-in-out; }
+	timer := Timer {
+		interval: 760ms;
+		running: root.pulsing;
+		triggered => { root.breath = 1 - root.breath; }
+	}
+
+	x: root.slot-x + 2px;
+	y: root.slot-y + 2px;
+	width: max(0px, root.slot-width - 4px);
+	height: max(0px, root.slot-height - 4px);
+	animate x { duration: Theme.motion; easing: ease-out; }
+	animate y { duration: Theme.motion; easing: ease-out; }
+	animate width { duration: Theme.motion; easing: ease-out; }
+	animate height { duration: Theme.motion; easing: ease-out; }
+}
+
+export component FolderView inherits Rectangle {
+	in property <[SlotItem]> items;
+	in property <[GroupHeader]> group-headers;
+	in property <length> content-width;
+	in property <length> content-height;
+	in property <bool> list-mode: false;
+	// The focused slot's rectangle in content coordinates. One element, not
+	// one per row, so the border glides between items in grid and list mode
+	// alike. A zero width means nothing is focused.
+	in property <length> focus-x: 0px;
+	in property <length> focus-y: 0px;
+	in property <length> focus-width: 0px;
+	in property <length> focus-height: 0px;
+	// Naming a new folder is not a focus move: the border must already sit on
+	// the cursor, not glide out of the folder that was left. The shell
+	// changes this with the folder, which gives the border a fresh element.
+	in property <int> focus-generation: 0;
+	in property <string> drag-source: "";
+	in property <string> pressed-id: "";
+	in property <bool> draggable: false;
+	in property <float> ui-scale: 1.0;
+	in-out property <length> viewport-x;
+	in-out property <length> viewport-y;
+	in property <length> scroll-offset-x: 0px;
+	in property <length> scroll-offset-y: 0px;
+	in property <bool> show-focus: true;
+	// When true, a finger drag scrolls this view directly. Views whose
+	// scrolling is driven by the shell (for focus, spring and inertia) leave
+	// this off and apply the `scrolled` callback themselves.
+	in property <bool> auto-scroll: false;
+	// False while another surface covers this view (an applet owns the
+	// panels). The brackets keep their last pose instead of animating a
+	// window nobody can see.
+	in property <bool> pulsing: true;
+	callback clicked(string);
+	callback activated(string);
+	callback scrolled(length, length);
+	callback scroll-ended();
+	callback drag-started(string, length, length);
+	callback drag-moved(string, length, length);
+	callback drag-dropped(string, length, length);
+	callback drag-cancelled(string);
+
+	clip: true;
+	background: transparent;
+
+	property <bool> scroll-active: false;
+	scroll-hide-timer := Timer {
+		interval: 700ms;
+		running: root.scroll-active;
+		triggered => {
+			root.scroll-active = false;
+		}
+	}
+	changed viewport-x => {
+		if (root.content-width > root.width + 2px) {
+			root.scroll-active = true;
+			scroll-hide-timer.restart();
+		}
+	}
+	changed viewport-y => {
+		if (root.content-height > root.height + 2px) {
+			root.scroll-active = true;
+			scroll-hide-timer.restart();
+		}
+	}
+	changed scroll-offset-x => {
+		root.scroll-active = true;
+		scroll-hide-timer.restart();
+	}
+	changed scroll-offset-y => {
+		root.scroll-active = true;
+		scroll-hide-timer.restart();
+	}
+
+	content := Rectangle {
+		x: -root.viewport-x;
+		y: -root.viewport-y;
+		width: max(root.content-width, root.width);
+		height: max(root.content-height, root.height);
+		background: transparent;
+
+		// One repeater for every row. The cell carries the position and its
+		// glide; `list-mode` picks the row it holds, so grid and list share
+		// the same loop, viewport and headers.
+		for item[i] in root.items: Rectangle {
+			x: item.x;
+			y: item.y;
+			width: item.width;
+			height: item.height;
+			background: transparent;
+			animate x { duration: root.scroll-active ? 0ms : Theme.motion; easing: ease-out; }
+			animate y { duration: root.scroll-active ? 0ms : Theme.motion; easing: ease-out; }
+
+			if root.list-mode: ListRow {
+				width: parent.width;
+				height: parent.height;
+				slot: item;
+				dimmed: item.id == root.drag-source;
+				externally-pressed: root.pressed-id != "" && item.id == root.pressed-id;
+				clicked(id) => { root.clicked(id); }
+				activated(id) => { root.activated(id); }
+				scrolled(dx, dy) => {
+					if (root.auto-scroll) {
+						root.viewport-x = min(
+							max(root.viewport-x + dx, 0px),
+							max(root.content-width - root.width, 0px)
+						);
+						root.viewport-y = min(
+							max(root.viewport-y + dy, 0px),
+							max(root.content-height - root.height, 0px)
+						);
+					}
+					root.scrolled(dx, dy);
+				}
+				scroll-ended() => { root.scroll-ended(); }
+			}
+			if !root.list-mode: FileSlot {
+				width: parent.width;
+				height: parent.height;
+				slot: item;
+				dimmed: item.id == root.drag-source;
+				externally-pressed: root.pressed-id != "" && item.id == root.pressed-id;
+				draggable: root.draggable;
+				ui-scale: root.ui-scale;
+				show-focus: root.show-focus;
+				clicked(id) => { root.clicked(id); }
+				activated(id) => { root.activated(id); }
+				scrolled(dx, dy) => {
+					if (root.auto-scroll) {
+						root.viewport-x = min(
+							max(root.viewport-x + dx, 0px),
+							max(root.content-width - root.width, 0px)
+						);
+						root.viewport-y = min(
+							max(root.viewport-y + dy, 0px),
+							max(root.content-height - root.height, 0px)
+						);
+					}
+					root.scrolled(dx, dy);
+				}
+				scroll-ended() => { root.scroll-ended(); }
+				drag-started(id, x, y) => { root.drag-started(id, x, y); }
+				drag-moved(id, x, y) => { root.drag-moved(id, x, y); }
+				drag-dropped(id, x, y) => { root.drag-dropped(id, x, y); }
+				drag-cancelled(id) => { root.drag-cancelled(id); }
+			}
+		}
+		for header[i] in root.group-headers: Rectangle {
+			x: 0;
+			y: 0;
+			width: 0;
+			height: 0;
+			background: transparent;
+
+			if !header.rotated: Text {
+				x: header.x + (root.list-mode ? 8px : 4px);
+				y: header.y;
+				width: max(0px, header.width - (root.list-mode ? 16px : 8px));
+				height: header.height;
+				text: header.title;
+				color: Theme.text;
+				font-size: Theme.font-caption;
+				font-weight: 600;
+				vertical-alignment: center;
+				horizontal-alignment: left;
+				overflow: elide;
+				wrap: no-wrap;
+			}
+			// A horizontal grid gives each group a narrow column. The label is
+			// laid out along the group's height and turned a quarter turn, so it
+			// reads down the heading column.
+			if header.rotated: Text {
+				property <length> inner-width: max(0px, header.height - 8px);
+				property <length> inner-height: max(0px, header.width - 4px);
+				x: header.x + header.width / 2 - self.inner-width / 2;
+				y: header.y + header.height / 2 - self.inner-height / 2;
+				width: self.inner-width;
+				height: self.inner-height;
+				text: header.title;
+				color: Theme.text;
+				font-size: Theme.font-caption;
+				font-weight: 600;
+				vertical-alignment: center;
+				horizontal-alignment: left;
+				overflow: elide;
+				wrap: no-wrap;
+				transform-origin: { x: self.inner-width / 2, y: self.inner-height / 2 };
+				transform-rotation: 90deg;
+			}
+		}
+
+		// One focus border for the whole view, so it slides from the old slot
+		// to the new one instead of blinking out and back in. Two identical
+		// elements alternate per folder, so a folder change lands the border
+		// without a glide: the new element has no old position to come from.
+		if root.focus-width > 0px && Math.mod(root.focus-generation, 2) == 0: ViewFocus {
+			slot-x: root.focus-x;
+			slot-y: root.focus-y;
+			slot-width: root.focus-width;
+			slot-height: root.focus-height;
+			pulsing: root.pulsing;
+		}
+		if root.focus-width > 0px && Math.mod(root.focus-generation, 2) == 1: ViewFocus {
+			slot-x: root.focus-x;
+			slot-y: root.focus-y;
+			slot-width: root.focus-width;
+			slot-height: root.focus-height;
+			pulsing: root.pulsing;
+		}
+	}
+
+	// Auto-fading scroll indicator along the active scrolling edge.
+	if root.content-height > root.height + 2px: Rectangle {
+		property <length> track-h: max(0px, root.height - 8px);
+		property <length> thumb-h: clamp(
+			self.track-h * root.height / max(root.content-height, 1px),
+			24px,
+			self.track-h
+		);
+		property <float> ratio: clamp(
+			root.viewport-y / max(root.content-height - root.height, 1px),
+			0,
+			1
+		);
+		x: root.width - 6px;
+		y: 4px + (self.track-h - self.thumb-h) * self.ratio;
+		width: 4px;
+		height: self.thumb-h;
+		border-radius: 2px;
+		background: Theme.text;
+		opacity: root.scroll-active ? 0.35 : 0;
+		animate opacity { duration: 220ms; easing: ease-out; }
+	}
+	if root.content-width > root.width + 2px && root.content-height <= root.height + 2px: Rectangle {
+		property <length> track-w: max(0px, root.width - 8px);
+		property <length> thumb-w: clamp(
+			self.track-w * root.width / max(root.content-width, 1px),
+			24px,
+			self.track-w
+		);
+		property <float> ratio: clamp(
+			root.viewport-x / max(root.content-width - root.width, 1px),
+			0,
+			1
+		);
+		x: 4px + (self.track-w - self.thumb-w) * self.ratio;
+		y: root.height - 6px;
+		width: self.thumb-w;
+		height: 4px;
+		border-radius: 2px;
+		background: Theme.text;
+		opacity: root.scroll-active ? 0.35 : 0;
+		animate opacity { duration: 220ms; easing: ease-out; }
+	}
+}

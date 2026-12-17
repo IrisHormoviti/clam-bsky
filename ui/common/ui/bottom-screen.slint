@@ -1,0 +1,1426 @@
+// The bottom panel: dock, grid, windows and action bar.
+
+import { ActionButton, SlotItem, PathSegment, GroupHeader } from "../hishell-toolkit/ui/theme.slint";
+import { FolderView } from "../hishell-toolkit/ui/slots.slint";
+import { PathBar, PathBarSheet } from "../hishell-toolkit/ui/path-bar.slint";
+import { ViewButton } from "../hishell-toolkit/ui/view-button.slint";
+import { ActionBar } from "action-bar.slint";
+import { ViewDialog } from "view-dialog.slint";
+import { ImageView } from "image-viewer.slint";
+import { UiTheme } from "theme.slint";
+import { UiSound } from "sound.slint";
+
+// One entry in the header row. The shell reads the `[Layout] Header` list
+// and lays the widgets out in that order; the skin only draws them.
+export struct HeaderSlot {
+	kind: string,
+	x: length,
+	width: length,
+}
+
+export component BottomScreen inherits Window {
+	title: "clam-bottom";
+	in-out property <[SlotItem]> slots;
+	in-out property <[GroupHeader]> group-headers;
+	in-out property <[SlotItem]> side-slots;
+	// The dock is an ordinary folder view: its own view spec decides the
+	// rows, the mode and the headers, exactly like the main view.
+	in-out property <[GroupHeader]> side-group-headers;
+	in-out property <bool> side-list-mode: false;
+	in-out property <bool> side-focused;
+	// The header row: path bar, docked folder, view key, spacers, in config
+	// order. `x` and `width` come from the shell, so the dock viewport and
+	// the drawn strip can never disagree.
+	in-out property <[HeaderSlot]> header-slots;
+	in-out property <[PathSegment]> path-segments;
+	in-out property <bool> path-can-go-up: false;
+	// Whether the header's path strip is open. The strip itself is rendered
+	// from `header-slots`, so the config decides whether it exists at all.
+	// A tap opens it for good; a drag opens it only while the item hovers
+	// the header, and it closes again when the drag leaves.
+	in-out property <bool> path-expanded: false;
+	// The header slot the shell laid the path out in, so the drag hover can
+	// tell the key's own rect from the rest of the header.
+	in property <length> path-slot-x: 0px;
+	in property <length> path-slot-width: 0px;
+	property <string> path-title: root.path-segments.length > 0
+		? root.path-segments[root.path-segments.length - 1].title
+		: "";
+	// The key's own width, mirroring PathBar's compact sizing, so the drag
+	// opens the strip only while the item is over the key itself.
+	property <length> path-back-width: root.path-can-go-up ? 34px : 0px;
+	property <length> path-key-width: root.path-back-width + min(
+		max(0px, root.path-slot-width - root.path-back-width),
+		path-measure.preferred-width + 22px
+	);
+	// The width the path key needs to show its whole name. The shell lays the
+	// header out from this, so a short name does not keep a wide slot that
+	// pushes the dock off centre.
+	out property <length> path-content-width: root.path-back-width
+		+ path-measure.preferred-width + 22px;
+	// Drag open is sticky while the strip (now spanning the header) is under
+	// the pointer; once the pointer leaves the header it closes, and the
+	// region falls back to the key.
+	property <bool> path-drag-open: false;
+	property <bool> path-open: root.path-expanded || root.path-drag-open;
+
+	path-measure := Text {
+		text: root.path-title;
+		font-size: UiTheme.font-small;
+		font-weight: 500;
+		visible: false;
+	}
+
+	changed drag-active => { root.refresh_path_drag(); }
+	changed drag-x => { root.refresh_path_drag(); }
+	changed drag-y => { root.refresh_path_drag(); }
+
+	function refresh_path_drag() {
+		let right = (root.path-drag-open || root.path-expanded)
+			? design-width
+			: root.path-slot-x + root.path-key-width;
+		root.path-drag-open = root.drag-active
+			&& root.drag-y < UiTheme.header-height
+			&& root.drag-x >= root.path-slot-x
+			&& root.drag-x < right;
+	}
+	in-out property <length> side-content-width;
+	in-out property <length> side-scroll-x;
+	in-out property <length> side-focus-x;
+	in-out property <length> side-focus-y;
+	in-out property <length> side-focus-width;
+	in-out property <length> side-focus-height;
+	in-out property <[SlotItem]> parent-slots;
+	in-out property <[GroupHeader]> parent-group-headers;
+	in-out property <bool> parent-list-mode: false;
+	in-out property <length> parent-focus-x;
+	in-out property <length> parent-focus-y;
+	in-out property <length> parent-focus-width;
+	in-out property <length> parent-focus-height;
+	in-out property <[PathSegment]> window-tabs;
+	in-out property <bool> window-tabs-shown: false;
+	in-out property <bool> navigation-window: false;
+	in-out property <[ActionButton]> actions;
+	in-out property <int> action-current: 0;
+	in-out property <bool> action-bar-shown: true;
+	in-out property <length> action-nudge: 0px;
+	// The pencil and the sheet it grows into. The shell decides when the
+	// focused item is editable; the sheet itself is pure presentation.
+	in-out property <bool> edit-available: false;
+	in-out property <bool> edit-open: false;
+	in-out property <string> edit-title;
+	in-out property <string> edit-filename;
+	in-out property <bool> edit-different-name: false;
+	in-out property <image> edit-icon;
+	in-out property <bool> edit-has-icon: false;
+	// An applet UI in the action bar's sheet: the factory draws the body, the
+	// shell owns the bar, the key and the chrome. `applet-sheet-height` is the
+	// body height alone, in design units.
+	in-out property <component-factory> applet-sheet;
+	in-out property <bool> applet-sheet-open: false;
+	in-out property <length> applet-sheet-height: 0px;
+	// The Home Menu's image view: the picture is on the top panel, its menu
+	// is in the action bar's sheet.
+	in-out property <bool> image-view-open: false;
+	in-out property <int> image-zoom: 100;
+	// The picture itself, when it has been moved to this panel: it covers the
+	// grid and the bar, so the menu is out of reach until it moves back up.
+	in-out property <bool> image-view-bottom: false;
+	// The picture's own surface draws it; this view then only carries the
+	// touch gestures (pan and pinch), not a second copy.
+	in-out property <bool> image-view-draw: true;
+	// The picture is drawn by its own surface; this panel keeps the gestures.
+	in-out property <bool> image-view-input: false;
+	in-out property <image> image-view-picture;
+	in-out property <image> image-view-outgoing;
+	in-out property <float> image-view-direction: 1.0;
+	in-out property <float> image-view-pos: 0.0;
+	in-out property <float> image-view-grow: 1.0;
+	in-out property <length> image-view-y: 0px;
+	in-out property <float> image-view-natural-width: 1;
+	in-out property <float> image-view-natural-height: 1;
+	in-out property <float> image-view-scale: 1.0;
+	in-out property <float> image-view-rotation: 0.0;
+	in-out property <float> image-view-pan-x: 0.0;
+	in-out property <float> image-view-pan-y: 0.0;
+	callback image-view-panned(float, float);
+	callback image-view-transformed(float);
+	// The action cell the sheet grew from, so it can show the menu-open state.
+	in-out property <string> applet-sheet-action;
+	// An applet's full-panel layer inside the shell, above the bar. The applet
+	// draws everything, scrim included; system dialogs are windows above it.
+	in-out property <component-factory> applet-overlay;
+	// Another surface (an applet) owns the panels. The shell's own idle
+	// animations stop until it is dismissed.
+	in-out property <bool> idle: false;
+	in-out property <length> content-width;
+	in-out property <length> content-height;
+	in-out property <length> panel-height: 0px;
+	in-out property <length> parent-panel-height: 0px;
+	in-out property <length> scroll-x;
+	in-out property <length> scroll-y;
+	in-out property <length> parent-scroll-x;
+	in-out property <length> parent-scroll-y;
+	in-out property <length> parent-content-width;
+	in-out property <length> parent-content-height;
+	in-out property <float> open-progress: 1;
+	// The floating window's own entrance/exit progress. It is separate from
+	// `open-progress` so the view underneath can swap in at rest when a window
+	// finishes closing, instead of growing in a second time.
+	in-out property <float> window-progress: 1;
+	// The transition runs on Slint's animation driver, not the shell's
+	// polling tick: the tick can stretch to two panels' render time, while
+	// this keeps the panel at the display rate. The shell only sets the
+	// duration to start a transition and back to zero to land it.
+	in-out property <duration> transition-motion: 0ms;
+	animate open-progress { duration: root.transition-motion; easing: ease-out; }
+	animate window-progress { duration: root.transition-motion; easing: ease-out; }
+	// The folder icon an open/close animation grows from or shrinks into, in
+	// design units. A negative value means "no source icon": the panel scales
+	// from its own centre instead.
+	in-out property <length> open-origin-x: -1px;
+	in-out property <length> open-origin-y: -1px;
+	// The same icon origin for navigation *inside* a floating window, in the
+	// window view's content coordinates.
+	in-out property <length> window-origin-x: -1px;
+	in-out property <length> window-origin-y: -1px;
+	// The view behind an in-window navigation animation, already mapped into
+	// the card's content coordinates.
+	in-out property <[SlotItem]> window-back-slots;
+	in-out property <[GroupHeader]> window-back-group-headers;
+	in-out property <bool> window-back-list-mode: false;
+	in-out property <length> window-back-focus-x;
+	in-out property <length> window-back-focus-y;
+	in-out property <length> window-back-focus-width;
+	in-out property <length> window-back-focus-height;
+	in-out property <bool> has-window-back: false;
+	in-out property <length> window-back-content-width;
+	in-out property <length> window-back-content-height;
+	in-out property <length> window-back-viewport-x;
+	in-out property <length> window-back-viewport-y;
+	in-out property <bool> has-parent: false;
+	in-out property <bool> list-mode: false;
+	in-out property <length> focus-x;
+	in-out property <length> focus-y;
+	in-out property <length> focus-width;
+	in-out property <length> focus-height;
+	// The view just changed folder, so its focus border lands on the cursor
+	// instead of gliding out of the folder that was left.
+	in-out property <int> focus-generation: 0;
+	// Whether the middle view scrolls horizontally. The inactive axis must
+	// not move its surface, or the header clips its rounded edge.
+	in-out property <bool> horizontal-scroll: false;
+	// The launch ghost: the item's own art lifted and faded while the app
+	// starts, the way the HOME Menu opens an application.
+	in-out property <bool> ghost-active: false;
+	in-out property <image> ghost-icon;
+	in-out property <length> ghost-x: 0px;
+	in-out property <length> ghost-y: 0px;
+	in-out property <length> ghost-size: 48px;
+	in-out property <float> ghost-scale: 1;
+	in-out property <float> ghost-opacity: 1;
+	// The header view key and the settings sheet it opens.
+	in-out property <bool> view-list: false;
+	in-out property <bool> view-dialog-open: false;
+	in-out property <int> view-lines: 4;
+	in-out property <int> view-sort: 0;
+	in-out property <bool> view-labels: true;
+	in-out property <bool> view-labels-beside: false;
+	in-out property <bool> view-scroll-horizontal: false;
+	in-out property <bool> view-center-focus: true;
+
+	// In-window drag and drop. The shell owns the drag state; the skin only
+	// draws the lifted item and the trash target and reports pointer moves.
+	in-out property <bool> drag-active: false;
+	in-out property <bool> drag-copy: false;
+	in-out property <bool> drag-link: false;
+	in-out property <bool> drag-valid: false;
+	in-out property <bool> drag-returning: false;
+	in-out property <bool> drag-trash-shown: false;
+	in-out property <bool> drag-trash-hot: false;
+	in-out property <image> drag-icon;
+	in-out property <length> drag-size: 48px;
+	in-out property <length> drag-x: 0px;
+	in-out property <length> drag-y: 0px;
+	in-out property <length> drag-home-x: 0px;
+	in-out property <length> drag-home-y: 0px;
+	in-out property <string> drag-source: "";
+	in-out property <string> side-drag-source: "";
+	in-out property <image> trash-icon;
+	callback drag-requested(length, length, bool);
+	callback drag-moved(length, length, bool);
+	callback drag-dropped(length, length, bool);
+	callback drag-moved-design(length, length);
+	callback drag-dropped-design(length, length);
+	callback drag-cancelled();
+	callback side-drag-requested(string, length, length);
+	callback side-drag-moved(string, length, length);
+	callback side-drag-dropped(string, length, length);
+	callback side-drag-cancelled(string);
+	callback spring-tab(string);
+	callback spring-back();
+	callback slot-clicked(string);
+	callback slot-activated(string);
+	callback side-clicked(string);
+	callback side-activated(string);
+	callback action-activated(string);
+	callback edit-clicked();
+	callback edit-dismissed();
+	callback edit-activated(string);
+	callback rename-requested();
+	callback applet-sheet-dismissed();
+	callback image-previous();
+	callback image-next();
+	callback image-rotated();
+	callback image-moved();
+	callback image-zoomed(int);
+	callback image-zoomed-in();
+	callback image-zoomed-out();
+	callback image-dismissed();
+	callback view-clicked();
+	callback view-option(string, int);
+	callback view-closed();
+	callback window-back();
+	callback window-tab-activated(string);
+	callback path-activated(string);
+	callback path-spring(string);
+	callback go-up();
+	callback key(string);
+	callback key-up(string);
+	in-out property <string> pressed-slot: "";
+	callback press-started(length, length, bool);
+	callback scrolled(length, length);
+	callback scroll-ended();
+	callback tapped(length, length);
+
+	preferred-width: UiTheme.min-width;
+	preferred-height: UiTheme.min-height;
+	background: @linear-gradient(180deg, UiTheme.sky-top 0%, UiTheme.sky-bottom 100%);
+
+	// The design canvas is whatever logical area is left at the shell's
+	// scale, so the layout fills the panel whatever its size or aspect.
+	in-out property <float> ui-scale: 1.0;
+	in-out property <length> design-width: max(root.width / root.ui-scale, UiTheme.min-width);
+	in-out property <length> design-height: max(root.height / root.ui-scale, UiTheme.min-height);
+
+	public function grab-keyboard() { keys.focus(); }
+	public function view-dialog-key(key: string) -> string { return view-dialog.view-key(key); }
+
+	keys := FocusScope {
+		key-pressed(event) => {
+			// An expanded sheet is modal: it owns the keys while it is open,
+			// so the grid behind cannot be navigated.
+			if (root.image-view-open) {
+				if (event.text == Key.Escape || event.text == Key.Backspace) {
+					root.image-dismissed();
+				}
+				return accept;
+			}
+			if (root.applet-sheet-open) {
+				if (event.text == Key.Escape || event.text == Key.Backspace) {
+					root.applet-sheet-dismissed();
+				}
+				return accept;
+			}
+			if (root.edit-open) {
+				if (event.text == Key.Escape || event.text == Key.Backspace) {
+					root.edit-dismissed();
+				}
+				return accept;
+			}
+			// The open path strip is modal too: escape closes it and no
+			// other key reaches the grid behind the dim.
+			if (root.path-expanded) {
+				if (event.text == Key.Escape || event.text == Key.Backspace) {
+					root.path-expanded = false;
+				}
+				return accept;
+			}
+			// Autorepeat is driven by the shell's own hold timer, so a
+			// platform repeat must not move the cursor a second time.
+			if (event.repeat) { return accept; }
+			if (event.text == Key.LeftArrow) { root.key("left"); return accept; }
+			if (event.text == Key.RightArrow) { root.key("right"); return accept; }
+			if (event.text == Key.UpArrow) { root.key("up"); return accept; }
+			if (event.text == Key.DownArrow) { root.key("down"); return accept; }
+			if (event.text == Key.Return) { root.key("return"); return accept; }
+			if (event.text == Key.Escape) { root.key("escape"); return accept; }
+			if (event.text == Key.Backspace) { root.key("backspace"); return accept; }
+			root.key(event.text);
+			return accept;
+		}
+		key-released(event) => {
+			if (event.text == Key.LeftArrow) { root.key-up("left"); return accept; }
+			if (event.text == Key.RightArrow) { root.key-up("right"); return accept; }
+			if (event.text == Key.UpArrow) { root.key-up("up"); return accept; }
+			if (event.text == Key.DownArrow) { root.key-up("down"); return accept; }
+			return reject;
+		}
+	}
+
+	// open-progress and window-progress are animated by the animation
+	// declarations above; the shell waits the same duration and lands the
+	// view so a finished close can snap to rest without replaying an
+	// entrance animation.
+
+
+	panel-clip := Rectangle {
+		x: 0;
+		y: 0;
+		width: root.width;
+		height: root.height;
+
+	content := Rectangle {
+		x: 0;
+		y: 0;
+		width: design-width;
+		height: design-height;
+		transform-origin: { x: 0px, y: 0px };
+		transform-scale-x: root.ui-scale;
+		transform-scale-y: root.ui-scale;
+		background: transparent;
+
+	// The middle view. Its bounds are the scrolling viewport, so the folder
+	// surface can slide under the header and the action bar, and the
+	// open/close animation can never paint outside the view. The folder's
+	// own background is part of the animated panel, so the whole folder
+	// grows and shrinks, not just the icons inside it.
+	grid-clip := Rectangle {
+		x: 0;
+		y: UiTheme.header-height;
+		width: design-width;
+		height: design-height - UiTheme.header-height - UiTheme.bottom-bar-height;
+		clip: true;
+		background: transparent;
+
+		property <length> view-width: design-width - UiTheme.grid-margin * 2;
+		property <length> view-height: design-height - UiTheme.header-height
+			- UiTheme.bottom-bar-height - UiTheme.grid-margin * 2;
+		// An axis that does not scroll does not move its surface. In a
+		// horizontal view the vertical scroll is pinned only for the slots;
+		// without this gate `grid-margin - scroll-y` starts above the clip and
+		// the header covers the rounded top corners.
+		property <length> surface-scroll-x: root.horizontal-scroll ? root.scroll-x : 0px;
+		property <length> surface-scroll-y: root.horizontal-scroll ? 0px : root.scroll-y;
+
+		// The folder being left, at rest behind the animating panel and with
+		// its own surface, so the whole previous folder is visible. Drop it
+		// once the panel has nearly covered it to save a full-view repaint.
+		if root.has-parent && root.open-progress < 0.98 && !root.navigation-window: parent-panel := Rectangle {
+			property <length> active-height: root.parent-panel-height > 0px
+				? min(root.parent-panel-height, grid-clip.view-height)
+				: grid-clip.view-height;
+			x: UiTheme.grid-margin;
+			y: (grid-clip.height - self.active-height) / 2;
+			width: grid-clip.view-width;
+			height: self.active-height;
+			background: transparent;
+
+			Rectangle {
+				x: -root.parent-scroll-x;
+				y: -root.parent-scroll-y;
+				width: max(root.parent-content-width, grid-clip.view-width);
+				height: max(root.parent-content-height, parent-panel.height);
+				border-radius: 14px;
+				background: @linear-gradient(180deg, UiTheme.panel 0%, UiTheme.sky-bottom 100%);
+				border-width: 1px;
+				border-color: UiTheme.hairline;
+				clip: true;
+
+				FolderView {
+					x: 0;
+					y: 0;
+					width: parent.width;
+					height: parent.height;
+					pulsing: !root.idle;
+					items: root.parent-slots;
+					group-headers: root.parent-group-headers;
+					list-mode: root.parent-list-mode;
+					focus-x: root.parent-focus-x;
+					focus-y: root.parent-focus-y;
+					focus-width: root.parent-focus-width;
+					focus-height: root.parent-focus-height;
+					content-width: root.parent-content-width;
+					content-height: root.parent-content-height;
+					viewport-x: 0px;
+					viewport-y: 0px;
+					scroll-offset-x: root.parent-scroll-x;
+					scroll-offset-y: root.parent-scroll-y;
+				}
+			}
+			Rectangle {
+				x: 0;
+				y: 0;
+				width: parent-panel.width;
+				height: parent-panel.height;
+				background: #ffffff44;
+				// Brightens as the panel shrinks back into its icon.
+				opacity: root.open-progress * 0.55;
+			}
+		}
+
+	// The live panel. It scales up from ~0.32 and rises into place, matching
+	// LncFolder_00_FadeIn (16 frames at 60 fps = 267 ms). Its surface is a
+	// child, so the whole folder (background included) grows and shrinks.
+	// Fade only the visible viewport, not the full scrolling surface.
+		Rectangle {
+			width: parent.width;
+			height: parent.height;
+			background: transparent;
+			clip: true;
+			opacity: root.open-progress;
+			panel := Rectangle {
+				visible: !root.navigation-window;
+				property <length> active-height: root.panel-height > 0px
+					? min(root.panel-height, grid-clip.view-height)
+					: grid-clip.view-height;
+				x: UiTheme.grid-margin;
+				y: (grid-clip.height - self.active-height) / 2;
+				width: grid-clip.view-width;
+				height: self.active-height;
+				background: transparent;
+				// No blur here: a 16px drop shadow on a scaling panel forced a
+				// blurred repaint every frame and made the open animation stutter on
+				// the Mali GPU. The wallpaper and the dimmed parent already separate
+				// the two layers.
+				transform-scale-x: 0.16 + 0.84 * root.open-progress;
+				transform-scale-y: 0.16 + 0.84 * root.open-progress;
+				// Grow out of (or shrink into) the folder's icon when the shell found
+				// one, otherwise fall back to the panel centre.
+				property <length> origin-x: root.open-origin-x >= 0px
+					? root.open-origin-x - UiTheme.grid-margin
+					: self.width * 0.5;
+				property <length> origin-y: root.open-origin-y >= 0px
+					? root.open-origin-y - UiTheme.header-height - self.y
+					: self.height * 0.5;
+				transform-origin: { x: self.origin-x, y: self.origin-y };
+
+				// The folder's background and contents, scrolling together as one card.
+				Rectangle {
+					x: -grid-clip.surface-scroll-x;
+					y: -grid-clip.surface-scroll-y;
+					width: max(root.content-width, grid-clip.view-width);
+					height: max(root.content-height, panel.active-height);
+					border-radius: 14px;
+					background: @linear-gradient(180deg, UiTheme.panel 0%, UiTheme.sky-bottom 100%);
+					border-width: 1px;
+					border-color: UiTheme.hairline;
+					clip: true;
+
+					FolderView {
+						x: 0;
+						y: 0;
+						width: parent.width;
+						height: parent.height;
+						pulsing: !root.idle;
+						list-mode: root.list-mode;
+						focus-x: root.focus-x;
+						focus-y: root.focus-y;
+						focus-width: root.focus-width;
+						focus-height: root.focus-height;
+						focus-generation: root.focus-generation;
+						items: root.slots;
+						group-headers: root.group-headers;
+						content-width: root.content-width;
+						content-height: root.content-height;
+						viewport-x: 0px;
+						viewport-y: 0px;
+						scroll-offset-x: grid-clip.surface-scroll-x;
+						scroll-offset-y: grid-clip.surface-scroll-y;
+						drag-source: root.drag-source;
+						pressed-id: root.pressed-slot;
+						show-focus: !root.side-focused;
+						clicked(id) => { root.slot-clicked(id); }
+						activated(id) => { root.slot-activated(id); }
+						scrolled(dx, dy) => { root.scrolled(dx, dy); }
+						scroll-ended() => { root.scroll-ended(); }
+					}
+				}
+				scroll-drag := TouchArea {
+					x: 0;
+					y: 0;
+					width: panel.width;
+					height: panel.height;
+					property <length> press-x;
+					property <length> press-y;
+					property <length> last-x;
+					property <length> last-y;
+					property <length> travel;
+					property <bool> dragging;
+					property <bool> dragged;
+					property <bool> held;
+					// A long press lifts the item under the finger. Until it fires,
+					// moving the finger scrolls as before; afterwards the same
+					// gesture moves the floating copy instead.
+					hold-timer := Timer {
+						interval: 420ms;
+						running: scroll-drag.dragging && !scroll-drag.dragged && !scroll-drag.held
+							&& !root.drag-active;
+						triggered => {
+							scroll-drag.held = true;
+							root.pressed-slot = "";
+							root.drag-requested(
+								scroll-drag.mouse-x,
+								scroll-drag.mouse-y,
+								false
+							);
+						}
+					}
+					pointer-event(event) => {
+						if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+							self.press-x = self.mouse-x;
+							self.press-y = self.mouse-y;
+							self.last-x = self.mouse-x;
+							self.last-y = self.mouse-y;
+							self.travel = 0px;
+							self.dragging = true;
+							self.dragged = false;
+							self.held = false;
+							root.press-started(self.mouse-x, self.mouse-y, false);
+							if (root.pressed-slot != "") {
+								UiSound.play("button-pressed");
+							}
+						} else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+							if (root.pressed-slot != "") {
+								UiSound.play("button-released");
+								root.pressed-slot = "";
+							}
+							if (self.dragging) {
+								if (root.drag-active) {
+									if (event.kind == PointerEventKind.cancel) {
+										root.drag-cancelled();
+									} else {
+										root.drag-dropped(
+											self.mouse-x,
+											self.mouse-y,
+											false
+										);
+									}
+								} else if (self.dragged) {
+									root.scroll-ended();
+								} else {
+									root.tapped(self.mouse-x, self.mouse-y);
+								}
+							}
+							self.dragging = false;
+							self.held = false;
+						}
+					}
+					moved => {
+						if (self.dragging) {
+							let dx = self.last-x - self.mouse-x;
+							let dy = self.last-y - self.mouse-y;
+							if (root.drag-active) {
+								root.drag-moved(
+									self.mouse-x,
+									self.mouse-y,
+									false
+								);
+							} else {
+								// Touch slop: a finger tap wanders a few pixels. Only
+								// start dragging past the slop, and then never treat the
+								// gesture as a tap.
+								self.travel += abs(dx) + abs(dy);
+								if (!self.dragged && self.travel > 10px) {
+									self.dragged = true;
+									root.pressed-slot = "";
+									root.scrolled(self.press-x - self.mouse-x, self.press-y - self.mouse-y);
+								} else if (self.dragged) {
+									root.scrolled(dx, dy);
+								}
+							}
+							self.last-x = self.mouse-x;
+							self.last-y = self.mouse-y;
+						}
+					}
+
+				}
+			}
+		}
+	} // grid-clip
+
+	// A floating folder window: the previous folder stays visible underneath
+	// and the window is a smaller card holding only the folder's middle view.
+	// The layer reaches into the header so the card can slide up behind the
+	// transparent path key while its view scrolls.
+	if root.navigation-window: window-layer := Rectangle {
+		x: 0;
+		y: 0;
+		width: design-width;
+		height: design-height - UiTheme.bottom-bar-height;
+		background: transparent;
+		clip: true;
+
+		// The popup is the middle view's scrolling surface: the card is
+		// sized to the content and translated with it, so its rounded ends
+		// enter/leave the view exactly like the main panel's surface.
+		property <length> body-height: design-height - UiTheme.header-height
+			- UiTheme.bottom-bar-height;
+		property <length> card-width: design-width - 32px;
+		property <length> card-height: self.body-height - 32px;
+		property <length> view-width: design-width - UiTheme.grid-margin * 2;
+		property <length> view-height: self.body-height - UiTheme.grid-margin * 2;
+		property <float> content-scale: min(
+			self.card-width / self.view-width,
+			self.card-height / self.view-height
+		);
+		property <length> max-scroll-x: max(0px, root.content-width - self.view-width);
+		property <length> max-scroll-y: max(0px, root.content-height - self.view-height);
+		// The view scrolls without moving an axis that does not overflow.
+		property <length> view-scroll-x: self.max-scroll-x > 0px ? root.scroll-x : 0px;
+		property <length> view-scroll-y: self.max-scroll-y > 0px ? root.scroll-y : 0px;
+		property <length> scroll-offset-x: self.view-scroll-x * self.content-scale;
+		property <length> scroll-offset-y: self.view-scroll-y * self.content-scale;
+		property <length> card-x: 16px - self.scroll-offset-x;
+		property <length> card-y: UiTheme.header-height + 16px - self.scroll-offset-y;
+		property <length> card-w: self.card-width + self.max-scroll-x * self.content-scale;
+		property <length> card-h: self.card-height + self.max-scroll-y * self.content-scale;
+		property <length> content-x: (self.card-width - self.view-width * self.content-scale) / 2;
+		property <length> content-y: (self.card-height - self.view-height * self.content-scale) / 2;
+		// The card and its shadow grow out of the folder icon they opened
+		// from, or from their own centre when there is no icon.
+		property <length> card-origin-x: root.open-origin-x >= 0px
+			? root.open-origin-x - self.card-x
+			: self.card-w * 0.5;
+		property <length> card-origin-y: root.open-origin-y >= 0px
+			? root.open-origin-y - self.card-y
+			: self.card-h * 0.5;
+
+		// The folder that was on screen before the window opened, with its
+		// own surface so the whole folder stays visible behind the card.
+		Rectangle {
+			property <length> active-height: root.parent-panel-height > 0px
+				? min(root.parent-panel-height, window-layer.view-height)
+				: window-layer.view-height;
+			x: UiTheme.grid-margin - root.parent-scroll-x;
+			y: UiTheme.header-height + (root.height - UiTheme.header-height - UiTheme.bottom-bar-height - self.active-height) / 2 - root.parent-scroll-y;
+			width: max(root.parent-content-width, window-layer.view-width);
+			height: max(root.parent-content-height, self.active-height);
+			border-radius: 14px;
+			background: @linear-gradient(180deg, UiTheme.panel 0%, UiTheme.sky-bottom 100%);
+			border-width: 1px;
+			border-color: UiTheme.hairline;
+			clip: true;
+
+			FolderView {
+				x: 0;
+				y: 0;
+				width: parent.width;
+				height: parent.height;
+				pulsing: !root.idle;
+				items: root.parent-slots;
+				group-headers: root.parent-group-headers;
+				list-mode: root.parent-list-mode;
+				focus-x: root.parent-focus-x;
+				focus-y: root.parent-focus-y;
+				focus-width: root.parent-focus-width;
+				focus-height: root.parent-focus-height;
+				content-width: root.parent-content-width;
+				content-height: root.parent-content-height;
+				viewport-x: 0px;
+				viewport-y: 0px;
+				scroll-offset-x: root.parent-scroll-x;
+				scroll-offset-y: root.parent-scroll-y;
+			}
+		}
+		// Swallows pointer input outside the card. The view behind stays at
+		// full brightness; the card's shadow is what separates the two.
+		TouchArea {
+			x: 0;
+			y: 0;
+			width: parent.width;
+			height: parent.height;
+		}
+		// The card's shadow is its own static plate, outside the clipped
+		// content layer so the soft edge is not cut off at the margins.
+		shadow := Rectangle {
+			x: window-layer.card-x;
+			y: window-layer.card-y;
+			width: window-layer.card-w;
+			height: window-layer.card-h;
+			border-radius: 16px;
+			background: UiTheme.panel;
+			drop-shadow-blur: 40px;
+			drop-shadow-offset-y: 0px;
+			drop-shadow-color: UiTheme.window-shadow;
+			transform-scale-x: 0.16 + 0.84 * root.window-progress;
+			transform-scale-y: 0.16 + 0.84 * root.window-progress;
+			transform-origin: { x: window-layer.card-origin-x, y: window-layer.card-origin-y };
+			opacity: root.window-progress;
+			cache-rendering-hint: true;
+		}
+
+		// The popup may be much taller than the panel; bound its layer.
+		Rectangle {
+			width: parent.width;
+			height: parent.height;
+			background: transparent;
+			clip: true;
+			popup := Rectangle {
+				x: window-layer.card-x;
+				y: window-layer.card-y;
+				width: window-layer.card-w;
+				height: window-layer.card-h;
+				border-radius: 16px;
+				background: UiTheme.panel;
+				border-width: 1px;
+				border-color: UiTheme.dialog-key-rim;
+				clip: true;
+				// The card's shadow comes from the plate behind it; this fill
+				// keeps the content off that plate.
+				transform-scale-x: 0.16 + 0.84 * root.window-progress;
+				transform-scale-y: 0.16 + 0.84 * root.window-progress;
+				opacity: root.window-progress;
+				transform-origin: { x: window-layer.card-origin-x, y: window-layer.card-origin-y };
+
+				// The same middle view as the main panel, scaled to the card.
+				// The grid is laid out at its full content size and stays fixed
+				// inside the card; the card itself carries the scroll offset.
+				scaled := Rectangle {
+					x: window-layer.content-x;
+					y: window-layer.content-y;
+					width: max(window-layer.view-width, root.content-width);
+					height: max(window-layer.view-height, root.content-height);
+					transform-origin: { x: 0px, y: 0px };
+					transform-scale-x: window-layer.content-scale;
+					transform-scale-y: window-layer.content-scale;
+					background: transparent;
+
+					// The view being left (when opening) or entered (when going
+					// back) fades against the one on top of it: it disappears as a
+					// subfolder grows in, and comes back as that folder shrinks
+					// away.
+					if root.has-window-back: window-back := Rectangle {
+						x: 0;
+						y: 0;
+						width: parent.width;
+						height: parent.height;
+						background: transparent;
+						opacity: 1 - root.open-progress;
+						FolderView {
+							x: 0;
+							y: 0;
+							width: parent.width;
+							height: parent.height;
+							pulsing: !root.idle;
+							items: root.window-back-slots;
+							group-headers: root.window-back-group-headers;
+							list-mode: root.window-back-list-mode;
+							focus-x: root.window-back-focus-x;
+							focus-y: root.window-back-focus-y;
+							focus-width: root.window-back-focus-width;
+							focus-height: root.window-back-focus-height;
+							content-width: root.window-back-content-width;
+							content-height: root.window-back-content-height;
+							viewport-x: root.window-back-viewport-x;
+							viewport-y: root.window-back-viewport-y;
+						}
+					}
+
+					// Navigating inside the window replaces this view. It grows
+					// out of / shrinks into the folder icon just like the main
+					// panel, but in the window view's own content coordinates.
+					window-entry := Rectangle {
+						x: 0;
+						y: 0;
+						width: parent.width;
+						height: parent.height;
+						background: transparent;
+						transform-scale-x: 0.16 + 0.84 * root.open-progress;
+						transform-scale-y: 0.16 + 0.84 * root.open-progress;
+						opacity: root.open-progress;
+						property <length> origin-x: root.window-origin-x >= 0px
+							? root.window-origin-x
+							: self.width * 0.5;
+						property <length> origin-y: root.window-origin-y >= 0px
+							? root.window-origin-y
+							: self.height * 0.5;
+						transform-origin: { x: self.origin-x, y: self.origin-y };
+
+						FolderView {
+							x: 0;
+							y: 0;
+							width: parent.width;
+							height: parent.height;
+							pulsing: !root.idle;
+							list-mode: root.list-mode;
+							focus-x: root.focus-x;
+							focus-y: root.focus-y;
+							focus-width: root.focus-width;
+							focus-height: root.focus-height;
+							focus-generation: root.focus-generation;
+							items: root.slots;
+							group-headers: root.group-headers;
+							content-width: root.content-width;
+							content-height: root.content-height;
+							viewport-x: 0px;
+							viewport-y: 0px;
+							drag-source: root.drag-source;
+							pressed-id: root.pressed-slot;
+							show-focus: !root.side-focused;
+							clicked(id) => { root.slot-clicked(id); }
+							activated(id) => { root.slot-activated(id); }
+							scrolled(dx, dy) => { root.scrolled(dx, dy); }
+							scroll-ended() => { root.scroll-ended(); }
+						}
+					}
+				}
+			}
+		}
+		// Stationary touch overlay for the floating window card so scrolling
+		// `popup` does not shift `mouse-x`/`mouse-y` under the finger.
+		window-scroll-drag := TouchArea {
+			x: 16px;
+			y: UiTheme.header-height + 16px;
+			width: window-layer.card-width;
+			height: window-layer.card-height;
+			property <length> press-x;
+			property <length> press-y;
+			property <length> last-x;
+			property <length> last-y;
+			property <length> travel;
+			property <bool> dragging;
+			property <bool> dragged;
+			property <bool> held;
+			function content-x() -> length {
+				return (self.mouse-x - window-layer.content-x) / window-layer.content-scale
+					+ window-layer.view-scroll-x;
+			}
+			function content-y() -> length {
+				return (self.mouse-y - window-layer.content-y) / window-layer.content-scale
+					+ window-layer.view-scroll-y;
+			}
+			window-hold-timer := Timer {
+				interval: 420ms;
+				running: window-scroll-drag.dragging && !window-scroll-drag.dragged
+					&& !window-scroll-drag.held && !root.drag-active;
+				triggered => {
+					window-scroll-drag.held = true;
+					root.pressed-slot = "";
+					root.drag-requested(
+						window-scroll-drag.content-x(),
+						window-scroll-drag.content-y(),
+						true
+					);
+				}
+			}
+			pointer-event(event) => {
+				if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+					self.press-x = self.mouse-x;
+					self.press-y = self.mouse-y;
+					self.last-x = self.mouse-x;
+					self.last-y = self.mouse-y;
+					self.travel = 0px;
+					self.dragging = true;
+					self.dragged = false;
+					self.held = false;
+					root.press-started(self.content-x(), self.content-y(), true);
+					if (root.pressed-slot != "") {
+						UiSound.play("button-pressed");
+					}
+				} else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+					if (root.pressed-slot != "") {
+						UiSound.play("button-released");
+						root.pressed-slot = "";
+					}
+					if (self.dragging) {
+						if (root.drag-active) {
+							if (event.kind == PointerEventKind.cancel) {
+								root.drag-cancelled();
+							} else {
+								root.drag-dropped(
+									self.content-x(),
+									self.content-y(),
+									true
+								);
+							}
+						} else if (self.dragged) {
+							root.scroll-ended();
+						} else {
+							root.tapped(
+								(self.mouse-x - window-layer.content-x) / window-layer.content-scale,
+								(self.mouse-y - window-layer.content-y) / window-layer.content-scale
+							);
+						}
+					}
+					self.dragging = false;
+					self.held = false;
+				}
+			}
+			moved => {
+				if (self.dragging) {
+					let dx = (self.last-x - self.mouse-x) / window-layer.content-scale;
+					let dy = (self.last-y - self.mouse-y) / window-layer.content-scale;
+					if (root.drag-active) {
+						root.drag-moved(
+							self.content-x(),
+							self.content-y(),
+							true
+						);
+					} else {
+						self.travel += abs(self.last-x - self.mouse-x) + abs(self.last-y - self.mouse-y);
+						if (!self.dragged && self.travel > 10px) {
+							self.dragged = true;
+							root.pressed-slot = "";
+							root.scrolled(
+								(self.press-x - self.mouse-x) / window-layer.content-scale,
+								(self.press-y - self.mouse-y) / window-layer.content-scale
+							);
+						} else if (self.dragged) {
+							root.scrolled(dx, dy);
+						}
+					}
+					self.last-x = self.mouse-x;
+					self.last-y = self.mouse-y;
+				}
+			}
+		}
+	}
+
+	// The header row. The shell turns the `[Layout] Header` list into slots,
+	// so the same widgets can appear in any order, or not at all. The docked
+	// folder is another Hishell FolderView with its own focus and scroll.
+	for slot in root.header-slots: Rectangle {
+		x: slot.x;
+		y: 0;
+		width: slot.width;
+		height: UiTheme.header-height;
+		background: transparent;
+		// Not clipped: a key may cast its shadow outside the row.
+		clip: false;
+
+		if slot.kind == "folder": Rectangle {
+			x: 0;
+			y: (UiTheme.header-height - UiTheme.dock-height) / 2;
+			width: parent.width;
+			height: UiTheme.dock-height;
+			background: transparent;
+			clip: true;
+
+			FolderView {
+				x: 0;
+				y: 0;
+				width: parent.width;
+				height: parent.height;
+				pulsing: !root.idle;
+				items: root.side-slots;
+				group-headers: root.side-group-headers;
+				list-mode: root.side-list-mode;
+				focus-x: root.side-focus-x;
+				focus-y: root.side-focus-y;
+				focus-width: root.side-focus-width;
+				focus-height: root.side-focus-height;
+				content-width: root.side-content-width;
+				content-height: UiTheme.dock-height;
+				viewport-x <=> root.side-scroll-x;
+				viewport-y: 0px;
+				auto-scroll: true;
+				drag-source: root.side-drag-source;
+				draggable: true;
+				ui-scale: root.ui-scale;
+				clicked(id) => { root.side-clicked(id); }
+				activated(id) => { root.side-activated(id); }
+				// The slot reports design-space points already; the canvas
+				// scale is applied there, not here.
+				drag-started(id, x, y) => {
+					root.side-drag-requested(id, x, y);
+				}
+				drag-moved(id, x, y) => {
+					root.side-drag-moved(id, x, y);
+				}
+				drag-dropped(id, x, y) => {
+					root.side-drag-dropped(id, x, y);
+				}
+				drag-cancelled(id) => { root.side-drag-cancelled(id); }
+			}
+		}
+
+		if slot.kind == "view": ViewButton {
+			x: parent.width - 40px;
+			y: 0;
+			width: 40px;
+			height: UiTheme.header-height;
+			size: 40px;
+			attached: true;
+			list: root.view-list;
+			// Chrome that only changes when the view does: baked once instead
+			// of re-blurring its drop shadow every frame.
+			cache-rendering-hint: true;
+			clicked => { root.view-clicked(); }
+		}
+
+		if slot.kind == "path": PathBar {
+			x: 0;
+			y: 0;
+			width: parent.width;
+			height: parent.height;
+			segments: root.path-segments;
+			can-go-up: root.path-can-go-up;
+			header-height: UiTheme.header-height;
+			expanded: root.path-open;
+			// The bar's art is static between folder changes, and its drop
+			// shadow is a blur across the whole header otherwise re-painted on
+			// every frame of the focus pulse. Rebaked under the 110 ms width
+			// animation while navigating, which is when it changes anyway.
+			cache-rendering-hint: true;
+			expand => { root.path-expanded = true; }
+			up => { root.go-up(); }
+		}
+	}
+
+	// The launch ghost: the item's own art, lifted above the folder and faded
+	// out as the app opens. It is the item's icon at the place it occupied,
+	// growing to 1.5x while it disappears, as the HOME Menu does.
+	if root.ghost-active: Image {
+		x: root.ghost-x - root.ghost-size / 2;
+		y: root.ghost-y - root.ghost-size / 2;
+		width: root.ghost-size;
+		height: root.ghost-size;
+		source: root.ghost-icon;
+		image-fit: contain;
+		image-rendering: pixelated;
+		opacity: root.ghost-opacity;
+		transform-origin: { x: self.width * 0.5, y: self.height * 0.5 };
+		transform-scale-x: root.ghost-scale;
+		transform-scale-y: root.ghost-scale;
+	}
+
+	ActionBar {
+		x: 0;
+		y: 0;
+		actions: root.actions;
+		current: root.action-current;
+		shown: root.action-bar-shown;
+		nudge: root.action-nudge;
+		edit-open: root.edit-open;
+		edit-available: root.edit-available;
+		edit-title: root.edit-title;
+		edit-filename: root.edit-filename;
+		edit-different-name: root.edit-different-name;
+		edit-icon: root.edit-icon;
+		edit-has-icon: root.edit-has-icon;
+		sheet-content: root.applet-sheet;
+		sheet-open: root.applet-sheet-open;
+		sheet-height: root.applet-sheet-height;
+		sheet-action: root.applet-sheet-action;
+		image-open: root.image-view-open;
+		image-zoom: root.image-zoom;
+		image-previous => { root.image-previous(); }
+		image-next => { root.image-next(); }
+		image-rotated => { root.image-rotated(); }
+		image-moved => { root.image-moved(); }
+		image-zoomed(value) => { root.image-zoomed(value); }
+		image-zoomed-in => { root.image-zoomed-in(); }
+		image-zoomed-out => { root.image-zoomed-out(); }
+		activated(id) => { root.action-activated(id); }
+		edit-clicked => { root.edit-clicked(); }
+		dismissed => {
+			if (root.image-view-open) {
+				root.image-dismissed();
+			} else if (root.applet-sheet-open) {
+				root.applet-sheet-dismissed();
+			} else {
+				root.edit-dismissed();
+			}
+		}
+		edit-activated(id) => { root.edit-activated(id); }
+		rename-requested => { root.rename-requested(); }
+	}
+
+	// The open path strip draws above the content and the action bar so its
+	// sheet dims them. It comes from the same config-driven header list as
+	// the key and grows out of that key's slot.
+	header-sheets := Rectangle {
+		x: 0;
+		y: 0;
+		width: design-width;
+		height: design-height;
+		background: transparent;
+
+		for slot in root.header-slots: Rectangle {
+			x: 0;
+			y: 0;
+			width: design-width;
+			height: design-height;
+			background: transparent;
+
+			if slot.kind == "path": PathBarSheet {
+				open: root.path-open;
+				slot-x: slot.x;
+				slot-width: slot.width;
+				segments: root.path-segments;
+				can-go-up: root.path-can-go-up;
+				header-height: UiTheme.header-height;
+				drag-active: root.drag-active;
+				drag-x: root.drag-x;
+				drag-y: root.drag-y;
+				ui-scale: root.ui-scale;
+				dismissed => { root.path-expanded = false; }
+				spring(path) => { root.path-spring(path); }
+				up => {
+					root.path-expanded = false;
+					root.go-up();
+				}
+				activated(path) => {
+					root.path-expanded = false;
+					root.path-activated(path);
+				}
+			}
+		}
+	}
+
+	// An applet's own full-panel layer. Unlike the sheet it is not a popup: the
+	// applet draws its own chrome, scrim and layout, and decides what the
+	// layer covers. A system dialog is a separate window above it.
+	Rectangle {
+		x: 0;
+		y: 0;
+		width: design-width;
+		height: design-height;
+		background: transparent;
+
+		ComponentContainer {
+			x: 0;
+			y: 0;
+			width: parent.width;
+			height: parent.height;
+			component-factory: root.applet-overlay;
+		}
+	}
+
+	view-dialog := ViewDialog {
+		x: 0;
+		y: 0;
+		open: root.view-dialog-open;
+		list: root.view-list;
+		lines: root.view-lines;
+		sort: root.view-sort;
+		labels: root.view-labels;
+		labels-beside: root.view-labels-beside;
+		scroll-horizontal: root.view-scroll-horizontal;
+		center-focus: root.view-center-focus;
+		option-changed(kind, value) => { root.view-option(kind, value); }
+		closed => { root.view-closed(); }
+	}
+
+	// The trash target only exists while an item that can be trashed is
+	// being dragged. Dropping anywhere on it removes the item.
+	if root.drag-active && root.drag-trash-shown: Rectangle {
+		x: design-width - UiTheme.grid-margin - 56px;
+		y: UiTheme.header-height + 8px;
+		width: 56px;
+		height: 56px;
+		border-radius: 16px;
+		background: root.drag-trash-hot ? #ffe3e3ee : UiTheme.panel.transparentize(0.13);
+		border-width: root.drag-trash-hot ? 2px : 1px;
+		border-color: root.drag-trash-hot ? #d33b3b : UiTheme.hairline;
+		drop-shadow-blur: 12px;
+		drop-shadow-offset-y: 4px;
+		drop-shadow-color: #40000000;
+
+		Image {
+			x: 10px;
+			y: 10px;
+			width: 36px;
+			height: 36px;
+			source: root.trash-icon;
+			image-fit: contain;
+			image-rendering: pixelated;
+		}
+		animate background { duration: 120ms; easing: ease-out; }
+		animate border-color { duration: 120ms; easing: ease-out; }
+	}
+
+	// The lifted item follows the finger. It is the icon itself, not a card:
+	// the drag should read as the item being picked up. The shell moves it
+	// back to its source slot before hiding it when a drop is not valid.
+	if root.drag-active: Image {
+		x: root.drag-x - root.drag-size / 2;
+		y: root.drag-y - root.drag-size / 2;
+		width: root.drag-size;
+		height: root.drag-size;
+		source: root.drag-icon;
+		image-fit: contain;
+		image-rendering: pixelated;
+	}
+
+	// The badge names what the drop will do: a copy adds an item, a link
+	// points at it. A move needs no badge.
+	if root.drag-active && (root.drag-copy || root.drag-link): Rectangle {
+		x: root.drag-x + root.drag-size / 2 - 18px;
+		y: root.drag-y - root.drag-size / 2 - 4px;
+		width: 22px;
+		height: 22px;
+		border-radius: 11px;
+		background: UiTheme.accent;
+		border-width: 2px;
+		border-color: UiTheme.dialog-key-rim;
+
+		Text {
+			x: 0;
+			y: -1px;
+			width: parent.width;
+			height: parent.height;
+			text: root.drag-link ? "↗" : "+";
+			color: UiTheme.accent-text;
+			font-size: UiTheme.font-body;
+			font-weight: 700;
+			horizontal-alignment: center;
+			vertical-alignment: center;
+		}
+	}
+
+	// While a drag is active, a full-canvas touch layer keeps the gesture
+	// alive if the source slot loses the pointer grab (for example when the
+	// finger leaves the clipped dock slot). It receives nothing while the
+	// source still holds the grab, and takes over only after the grab ends.
+	if root.drag-active && !root.drag-returning: TouchArea {
+		x: 0;
+		y: 0;
+		width: design-width;
+		height: design-height;
+
+		pointer-event(event) => {
+			if (event.kind == PointerEventKind.move) {
+				root.drag-moved-design(self.mouse-x, self.mouse-y);
+			} else if (event.kind == PointerEventKind.up) {
+				root.drag-dropped-design(self.mouse-x, self.mouse-y);
+			} else if (event.kind == PointerEventKind.cancel) {
+				root.drag-cancelled();
+			}
+		}
+	}
+	}
+	}
+
+	in property <int> guest-panel;
+	in property <image> guest-image;
+	in property <float> guest-aspect: 1.0;
+	callback guest-key(string, bool);
+	callback guest-pointer(float, float, bool);
+	public function grab-guest-keyboard() { guest-keys.focus(); }
+
+	guest-keys := FocusScope {
+		function game-key(text: string) -> string {
+			if (text == Key.LeftArrow) { return "Left"; }
+			if (text == Key.RightArrow) { return "Right"; }
+			if (text == Key.UpArrow) { return "Up"; }
+			if (text == Key.DownArrow) { return "Down"; }
+			if (text == Key.Return) { return "Return"; }
+			if (text == Key.Escape) { return "Escape"; }
+			if (text == Key.Backspace) { return "Backspace"; }
+			return text;
+		}
+		key-pressed(event) => {
+			if (!event.repeat) { root.guest-key(self.game-key(event.text), true); }
+			return accept;
+		}
+		key-released(event) => {
+			root.guest-key(self.game-key(event.text), false);
+			return accept;
+		}
+	}
+
+	if root.guest-panel != 0: Rectangle {
+		width: root.width;
+		height: root.height;
+
+		game-panel := Rectangle {
+			x: 0;
+			y: root.guest-panel == 2 ? root.height : 0px;
+			width: parent.width;
+			height: root.height;
+			background: black;
+
+			game-image := Image {
+				width: min(parent.width, parent.height * root.guest-aspect);
+				height: self.width / root.guest-aspect;
+				x: (parent.width - self.width) / 2;
+				y: (parent.height - self.height) / 2;
+				source: root.guest-image;
+				image-fit: fill;
+			}
+		}
+
+		pointer := TouchArea {
+			width: parent.width;
+			height: parent.height;
+			function send-pointer(down: bool) {
+				let x = (self.mouse-x - game-image.x) / max(1px, game-image.width);
+				let y = (self.mouse-y - game-panel.y - game-image.y) / max(1px, game-image.height);
+				root.guest-pointer(x, y, down);
+			}
+			pointer-event(event) => {
+				if (event.kind == PointerEventKind.down) { self.send-pointer(true); }
+				if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+					self.send-pointer(false);
+				}
+			}
+			moved => { self.send-pointer(self.pressed); }
+		}
+	}
+
+	// The picture surface draws the picture, but its window cannot take the
+	// touchscreen's gestures: the panel below owns them. This transparent
+	// layer keeps the drag and the pinch and reports them; it covers the menu
+	// the same way the picture does while it is on this panel.
+	if root.image-view-input: TouchArea {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+
+		property <length> anchor-x: 0px;
+		property <length> anchor-y: 0px;
+		property <float> base-x: 0.0;
+		property <float> base-y: 0.0;
+
+		pointer-event(event) => {
+			if (event.kind == PointerEventKind.down) {
+				self.anchor-x = self.mouse-x;
+				self.anchor-y = self.mouse-y;
+				self.base-x = root.image-view-pan-x;
+				self.base-y = root.image-view-pan-y;
+			}
+		}
+		moved => {
+			if self.pressed {
+				root.image-view-panned(
+					self.base-x + (self.mouse-x - self.anchor-x) / 1px,
+					self.base-y + (self.mouse-y - self.anchor-y) / 1px,
+				);
+			}
+		}
+	}
+
+	if root.image-view-input: ScaleRotateGestureHandler {
+		property <float> start-scale: 1.0;
+		started => { self.start-scale = root.image-view-scale; }
+		updated => {
+			root.image-view-transformed(clamp(self.start-scale * self.scale, 1.0, 4.0));
+		}
+	}
+
+	// The picture on this panel, above the grid and the action bar. It is the
+	// same view as the top one; only one of the two is ever populated.
+	if root.image-view-bottom: ImageView {
+		x: 0px;
+		y: root.image-view-y - parent.height;
+		width: parent.width;
+		height: parent.height;
+		picture: root.image-view-picture;
+		outgoing: root.image-view-outgoing;
+		direction: root.image-view-direction;
+		pos: root.image-view-pos;
+		grow: root.image-view-grow;
+		natural-width: root.image-view-natural-width;
+		natural-height: root.image-view-natural-height;
+		scale: root.image-view-scale;
+		rotation: root.image-view-rotation;
+		pan-x: root.image-view-pan-x;
+		pan-y: root.image-view-pan-y;
+		draw: root.image-view-draw;
+		panned(x, y) => { root.image-view-panned(x, y); }
+		transformed(scale) => { root.image-view-transformed(scale); }
+	}
+}

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Bluesky
+Comment=Bluesky social client
+Icon=./bluesky.svg
+Exec=./clam-bluesky
+LaunchAnimation=applet
+
+[App]
+Version=0.1.0
+Author=ClamOS
+
+[Execution]
+AppletHost=false
+ExecutionWrapper=/usr/bin/clam-applet

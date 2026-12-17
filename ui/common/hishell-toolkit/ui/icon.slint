@@ -1,0 +1,38 @@
+// A theme icon drawn in the caller's ink.
+
+import { Theme } from "theme.slint";
+
+export component InkIcon inherits Rectangle {
+	in property <image> source;
+	in property <color> ink: Theme.text;
+	in property <length> glyph-size: 24px;
+	// Artwork that keeps its own colours, drawn over the tinted base. An icon
+	// that mixes symbolic shapes with a fixed-colour detail (the charging
+	// battery's bolt) is split into two files so the tint only reaches the
+	// symbolic half.
+	in property <image> detail;
+	in property <bool> has-detail: false;
+	width: glyph-size;
+	height: glyph-size;
+
+	Image {
+		x: 0;
+		y: 0;
+		width: parent.width;
+		height: parent.height;
+		source: root.source;
+		colorize: root.ink;
+		image-fit: contain;
+		image-rendering: pixelated;
+	}
+
+	if root.has-detail: Image {
+		x: 0;
+		y: 0;
+		width: parent.width;
+		height: parent.height;
+		source: root.detail;
+		image-fit: contain;
+		image-rendering: pixelated;
+	}
+}

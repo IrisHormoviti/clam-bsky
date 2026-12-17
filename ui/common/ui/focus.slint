@@ -1,0 +1,41 @@
+// The shell's focus brackets, as a common element.
+//
+// The artwork and the breathing live in the generic toolkit; this file only
+// points them at the ClamOS accent, so an applet's controls focus exactly like
+// the shell's folders do.
+
+import { FocusBorder as ToolkitFocus } from "../hishell-toolkit/ui/focus.slint";
+import { UiTheme } from "theme.slint";
+
+export component FocusBorder inherits ToolkitFocus {
+	accent: UiTheme.accent;
+}
+
+// One border for a whole surface: bind x, y, width and height to the focused
+// control's rectangle and it slides there instead of blinking out and back in.
+// `shown` stays false until the user starts navigating with the d-pad, so a
+// touch user never sees the brackets.
+export component FocusRing inherits FocusBorder {
+	in property <bool> shown: false;
+	in-out property <float> breathe: 1;
+
+	opacity: root.shown ? 1 : 0;
+	pulse: root.breathe;
+	// The timer flips the property twice a second; the animation is what
+	// makes the brackets breathe instead of snapping between two frames.
+	animate breathe { duration: 760ms; easing: ease-in-out; }
+	animate x { duration: 180ms; easing: ease-out; }
+	animate y { duration: 180ms; easing: ease-out; }
+	animate width { duration: 180ms; easing: ease-out; }
+	animate height { duration: 180ms; easing: ease-out; }
+	animate opacity { duration: 140ms; easing: ease-out; }
+
+	// The shell's brackets breathe forever while a view is alive. Keeping the
+	// timer running for the surface's whole life is deliberate: a focus border
+	// that freezes is the one thing the shell never does.
+	timer := Timer {
+		interval: 760ms;
+		running: root.shown;
+		triggered => { root.breathe = 1 - root.breathe; }
+	}
+}

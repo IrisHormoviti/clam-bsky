@@ -1,0 +1,51 @@
+// The breathing focus brackets shared by every slot view.
+
+import { Theme } from "theme.slint";
+import { InkIcon } from "icon.slint";
+
+export component FocusBorder inherits Rectangle {
+	// 0 = at the slot edge, 1 = pulled in. The corners only ever move inward,
+	// so the brackets stay inside the slot and never bleed over its neighbours.
+	in property <float> pulse: 0;
+	in property <length> corner-size: max(16px, min(self.width, self.height) * 0.5);
+	// The toolkit default; a skin that has its own accent overrides this.
+	in property <color> accent: Theme.accent;
+
+	property <length> travel: min(6px, min(self.width, self.height) * 0.025) * root.pulse;
+
+	InkIcon {
+		x: root.travel;
+		y: root.travel;
+		width: root.corner-size;
+		height: root.corner-size;
+		source: @image-url("../../../../assets/icons/actions/24/focus-tl.svg");
+		ink: root.accent;
+	}
+	InkIcon {
+		x: root.width - root.corner-size - root.travel;
+		y: root.travel;
+		width: root.corner-size;
+		height: root.corner-size;
+		source: @image-url("../../../../assets/icons/actions/24/focus-tr.svg");
+		ink: root.accent;
+	}
+	InkIcon {
+		x: root.width - root.corner-size - root.travel;
+		y: root.height - root.corner-size - root.travel;
+		width: root.corner-size;
+		height: root.corner-size;
+		source: @image-url("../../../../assets/icons/actions/24/focus-br.svg");
+		ink: root.accent;
+	}
+	InkIcon {
+		x: root.travel;
+		y: root.height - root.corner-size - root.travel;
+		width: root.corner-size;
+		height: root.corner-size;
+		source: @image-url("../../../../assets/icons/actions/24/focus-bl.svg");
+		ink: root.accent;
+	}
+}
+
+// A single item in a slot view. Absolute coordinates come from the core's
+// `SlotSpec`; this component only draws them.

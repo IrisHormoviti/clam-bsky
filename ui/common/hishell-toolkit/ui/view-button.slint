@@ -1,0 +1,81 @@
+// The compact header key that opens the view sheet.
+
+import { Theme, UiSound } from "theme.slint";
+
+export component ViewButton inherits Rectangle {
+	in property <bool> list: false;
+	in property <length> size: 34px;
+	in property <string> label: "View settings";
+	// A header key hangs off the panel's top-right corner: square on the
+	// right edge, rounded on the left, like the path key on the other side.
+	in property <bool> attached: true;
+	callback clicked();
+
+	width: root.size;
+	height: root.size;
+	border-top-left-radius: root.attached ? 9px : root.size * 0.18;
+	border-bottom-left-radius: root.attached ? 9px : root.size * 0.18;
+	border-top-right-radius: root.attached ? 0px : root.size * 0.18;
+	border-bottom-right-radius: root.attached ? 0px : root.size * 0.18;
+	background: touch.pressed
+		? @linear-gradient(180deg, Theme.outline 0%, Theme.surface 20%, Theme.surface-strong 100%)
+		: @linear-gradient(180deg, Theme.surface-strong 0%, Theme.surface 55%, Theme.outline 100%);
+	border-width: 1px;
+	border-color: Theme.outline;
+	drop-shadow-blur: touch.pressed ? 0px : 8px;
+	drop-shadow-offset-y: touch.pressed ? 0px : 3px;
+	drop-shadow-color: touch.pressed ? transparent : #50000000;
+
+	accessible-role: button;
+	accessible-label: root.label;
+
+	// The glyph is centred in the key whatever its height; the dots are laid
+	// on a square inside the narrower axis.
+	property <length> glyph: min(root.width, root.height) * 0.6;
+	property <length> glyph-x: (root.width - self.glyph) / 2;
+	property <length> glyph-y: (root.height - self.glyph) / 2;
+
+	if touch.pressed: Rectangle {
+		x: 1px;
+		y: 1px;
+		width: parent.width - 2px;
+		height: 4px;
+		border-top-left-radius: root.attached ? 9px : root.size * 0.14;
+		background: @linear-gradient(180deg, #00000035 0%, #00000000 100%);
+	}
+
+	if !root.list: Rectangle {
+		x: root.glyph-x;
+		y: root.glyph-y + (touch.pressed ? 1px : 0px);
+		width: root.glyph;
+		height: root.glyph;
+		background: transparent;
+
+		Rectangle { x: parent.width * 0.04; y: parent.height * 0.04; width: parent.width * 0.4; height: parent.height * 0.4; border-radius: parent.width * 0.08; background: Theme.text; }
+		Rectangle { x: parent.width * 0.56; y: parent.height * 0.04; width: parent.width * 0.4; height: parent.height * 0.4; border-radius: parent.width * 0.08; background: Theme.text; }
+		Rectangle { x: parent.width * 0.04; y: parent.height * 0.56; width: parent.width * 0.4; height: parent.height * 0.4; border-radius: parent.width * 0.08; background: Theme.text; }
+		Rectangle { x: parent.width * 0.56; y: parent.height * 0.56; width: parent.width * 0.4; height: parent.height * 0.4; border-radius: parent.width * 0.08; background: Theme.text; }
+	}
+	if root.list: Rectangle {
+		x: root.glyph-x;
+		y: root.glyph-y + (touch.pressed ? 1px : 0px);
+		width: root.glyph;
+		height: root.glyph;
+		background: transparent;
+
+		Rectangle { x: 0px; y: parent.height * 0.18; width: parent.width; height: parent.height * 0.12; border-radius: parent.height * 0.06; background: Theme.text; }
+		Rectangle { x: 0px; y: parent.height * 0.44; width: parent.width; height: parent.height * 0.12; border-radius: parent.height * 0.06; background: Theme.text; }
+		Rectangle { x: 0px; y: parent.height * 0.7; width: parent.width; height: parent.height * 0.12; border-radius: parent.height * 0.06; background: Theme.text; }
+	}
+
+	touch := TouchArea {
+		pointer-event(event) => {
+			if (event.kind == PointerEventKind.down) {
+				UiSound.play("button-pressed");
+			} else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+				UiSound.play("button-released");
+			}
+		}
+		clicked => { root.clicked(); }
+	}
+}

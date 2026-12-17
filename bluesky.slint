@@ -1,0 +1,1579 @@
+export { UiTheme } from "theme.slint";
+export { UiStatus } from "status-bar.slint";
+
+import { UiTheme } from "theme.slint";
+import { ClamScroll } from "scroll.slint";
+import { FocusRing } from "focus.slint";
+import { SegmentedNavigation } from "segmented-navigation.slint";
+import { ImageView, ImageMenu } from "image-viewer.slint";
+import { Key, KeyFace, SheetBar } from "controls.slint";
+import { InkIcon } from "icon.slint";
+import { UiSound } from "sound.slint";
+
+export struct FeedPost {
+	author: string,
+	handle: string,
+	text: string,
+	created: string,
+	uri: string,
+	cid: string,
+	likes: int,
+	reposts: int,
+	replies: int,
+	liked: bool,
+	reposted: bool,
+	avatar: image,
+	has-avatar: bool,
+	image-count: int,
+	has-video: bool,
+	has-gif: bool,
+	media-height: length,
+	img0: image,
+	img1: image,
+	img2: image,
+	img3: image,
+	reply-depth: int,
+	is-focused-thread: bool,
+	card-y: length,
+	card-height: length,
+	text-height: length,
+}
+
+export struct ProfileData {
+	display-name: string,
+	handle: string,
+	bio: string,
+	followers: string,
+	following: string,
+	posts-count: string,
+	avatar: image,
+	has-avatar: bool,
+	banner: image,
+	has-banner: bool,
+}
+
+export struct DraftPhoto {
+	name: string,
+	thumb: image,
+}
+
+component PostMediaGrid inherits Rectangle {
+	in property <int> image-count: 0;
+	in property <bool> has-video: false;
+	in property <bool> has-gif: false;
+	in property <image> play-icon;
+	in property <image> img0;
+	in property <image> img1;
+	in property <image> img2;
+	in property <image> img3;
+
+	background: transparent;
+
+	if root.has-gif: Rectangle {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		border-radius: 10px;
+		clip: true;
+		background: UiTheme.sky-bottom;
+		Image {
+			width: parent.width;
+			height: parent.height;
+			source: root.img0;
+			image-fit: contain;
+		}
+		Rectangle {
+			x: 10px;
+			y: parent.height - 30px;
+			width: 40px;
+			height: 22px;
+			border-radius: 6px;
+			background: #000000aa;
+			Text {
+				width: parent.width;
+				height: parent.height;
+				text: "GIF";
+				color: #ffffff;
+				font-size: UiTheme.font-micro;
+				font-weight: 700;
+				horizontal-alignment: center;
+				vertical-alignment: center;
+			}
+		}
+	}
+
+	if !root.has-gif && root.has-video: Rectangle {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		border-radius: 10px;
+		clip: true;
+		background: #10141a;
+		Image {
+			width: parent.width;
+			height: parent.height;
+			source: root.img0;
+			image-fit: contain;
+		}
+		Rectangle {
+			x: (parent.width - 52px) / 2;
+			y: (parent.height - 52px) / 2;
+			width: 52px;
+			height: 52px;
+			border-radius: 26px;
+			background: #000000aa;
+			border-width: 2px;
+			border-color: #ffffffcc;
+			InkIcon {
+				x: 15px;
+				y: 14px;
+				width: 24px;
+				height: 24px;
+				glyph-size: 24px;
+				source: root.play-icon;
+				ink: #ffffff;
+			}
+		}
+		Rectangle {
+			x: 10px;
+			y: parent.height - 30px;
+			width: 54px;
+			height: 22px;
+			border-radius: 6px;
+			background: #000000aa;
+			Text {
+				width: parent.width;
+				height: parent.height;
+				text: "VIDEO";
+				color: #ffffff;
+				font-size: UiTheme.font-micro;
+				font-weight: 700;
+				horizontal-alignment: center;
+				vertical-alignment: center;
+			}
+		}
+	}
+
+	if !root.has-gif && !root.has-video && root.image-count == 1: Rectangle {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		border-radius: 10px;
+		clip: true;
+		background: UiTheme.sky-bottom;
+		Image {
+			width: parent.width;
+			height: parent.height;
+			source: root.img0;
+			image-fit: contain;
+		}
+	}
+
+	if !root.has-gif && !root.has-video && root.image-count == 2: Rectangle {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		background: transparent;
+		property <length> half: (parent.width - 6px) / 2;
+
+		Rectangle {
+			x: 0px;
+			y: 0px;
+			width: parent.half;
+			height: parent.height;
+			border-radius: 10px;
+			clip: true;
+			background: UiTheme.sky-bottom;
+			Image {
+				width: parent.width;
+				height: parent.height;
+				source: root.img0;
+				image-fit: contain;
+			}
+		}
+		Rectangle {
+			x: parent.half + 6px;
+			y: 0px;
+			width: parent.half;
+			height: parent.height;
+			border-radius: 10px;
+			clip: true;
+			background: UiTheme.sky-bottom;
+			Image {
+				width: parent.width;
+				height: parent.height;
+				source: root.img1;
+				image-fit: contain;
+			}
+		}
+	}
+
+	if !root.has-gif && !root.has-video && root.image-count >= 3: Rectangle {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		background: transparent;
+		property <length> half-w: (parent.width - 6px) / 2;
+		property <length> half-h: (parent.height - 6px) / 2;
+
+		Rectangle {
+			x: 0px;
+			y: 0px;
+			width: parent.half-w;
+			height: root.image-count == 3 ? parent.height : parent.half-h;
+			border-radius: 10px;
+			clip: true;
+			background: UiTheme.sky-bottom;
+			Image {
+				width: parent.width;
+				height: parent.height;
+				source: root.img0;
+				image-fit: contain;
+			}
+		}
+
+		Rectangle {
+			x: parent.half-w + 6px;
+			y: 0px;
+			width: parent.half-w;
+			height: parent.half-h;
+			border-radius: 10px;
+			clip: true;
+			background: UiTheme.sky-bottom;
+			Image {
+				width: parent.width;
+				height: parent.height;
+				source: root.img1;
+				image-fit: contain;
+			}
+		}
+
+		Rectangle {
+			x: root.image-count == 3 ? parent.half-w + 6px : 0px;
+			y: parent.half-h + 6px;
+			width: parent.half-w;
+			height: parent.half-h;
+			border-radius: 10px;
+			clip: true;
+			background: UiTheme.sky-bottom;
+			Image {
+				width: parent.width;
+				height: parent.height;
+				source: root.img2;
+				image-fit: contain;
+			}
+		}
+
+		if root.image-count >= 4: Rectangle {
+			x: parent.half-w + 6px;
+			y: parent.half-h + 6px;
+			width: parent.half-w;
+			height: parent.half-h;
+			border-radius: 10px;
+			clip: true;
+			background: UiTheme.sky-bottom;
+			Image {
+				width: parent.width;
+				height: parent.height;
+				source: root.img3;
+				image-fit: contain;
+			}
+			if root.image-count > 4: Rectangle {
+				x: 0px;
+				y: 0px;
+				width: parent.width;
+				height: parent.height;
+				background: #00000088;
+				Text {
+					width: parent.width;
+					height: parent.height;
+					text: "+" + (root.image-count - 3);
+					color: #ffffff;
+					font-size: UiTheme.font-title;
+					font-weight: 700;
+					horizontal-alignment: center;
+					vertical-alignment: center;
+				}
+			}
+		}
+	}
+}
+
+component PostCard inherits Rectangle {
+	in property <FeedPost> post;
+	in property <image> avatar-fallback;
+	in property <image> like-icon;
+	in property <image> repost-icon;
+	in property <image> reply-icon;
+	in property <image> play-icon;
+	in property <bool> focused: false;
+	callback action(int);
+
+	property <length> media-height: root.post.media-height;
+
+	border-radius: UiTheme.card-radius;
+	border-width: root.focused || root.post.is-focused-thread ? 2px : 1px;
+	border-color: root.focused || root.post.is-focused-thread ? UiTheme.accent : UiTheme.panel-border;
+	background: @linear-gradient(180deg, UiTheme.panel 0%, UiTheme.sky-top 100%);
+	drop-shadow-blur: root.focused ? 12px : 6px;
+	drop-shadow-offset-y: 2px;
+	drop-shadow-color: root.focused ? UiTheme.accent.transparentize(0.72) : UiTheme.window-shadow;
+
+	Rectangle {
+		x: 12px;
+		y: 10px;
+		width: 40px;
+		height: 40px;
+		border-radius: 20px;
+		border-width: 2px;
+		border-color: UiTheme.accent;
+		background: UiTheme.accent.transparentize(0.84);
+		clip: true;
+
+		if root.post.has-avatar: Image {
+			width: parent.width;
+			height: parent.height;
+			source: root.post.avatar;
+			image-fit: cover;
+		}
+		if !root.post.has-avatar: InkIcon {
+			x: 8px;
+			y: 8px;
+			width: 24px;
+			height: 24px;
+			glyph-size: 24px;
+			source: root.avatar-fallback;
+			ink: UiTheme.accent;
+		}
+	}
+
+	Text {
+		x: 62px;
+		y: 9px;
+		width: parent.width - 76px;
+		height: 22px;
+		text: root.post.author;
+		font-size: UiTheme.font-body;
+		font-weight: 700;
+		color: UiTheme.ink;
+		overflow: elide;
+	}
+
+	Text {
+		x: 62px;
+		y: 31px;
+		width: parent.width - 76px;
+		height: 18px;
+		text: "@" + root.post.handle;
+		font-size: UiTheme.font-caption;
+		color: UiTheme.ink-muted;
+		overflow: elide;
+	}
+
+	Rectangle {
+		x: 12px;
+		y: 57px;
+		width: parent.width - 24px;
+		height: 1px;
+		background: UiTheme.hairline;
+	}
+
+	Text {
+		x: 14px;
+		y: 65px;
+		width: parent.width - 28px;
+		height: root.post.text-height;
+		text: root.post.text;
+		font-size: UiTheme.font-body;
+		color: UiTheme.ink;
+		vertical-alignment: top;
+		wrap: word-wrap;
+		overflow: elide;
+	}
+
+	if root.post.image-count > 0 || root.post.has-video || root.post.has-gif: PostMediaGrid {
+		x: 14px;
+		y: 65px + root.post.text-height + 6px;
+		width: parent.width - 28px;
+		height: root.media-height;
+		image-count: root.post.image-count;
+		has-video: root.post.has-video;
+		has-gif: root.post.has-gif;
+		play-icon: root.play-icon;
+		img0: root.post.img0;
+		img1: root.post.img1;
+		img2: root.post.img2;
+		img3: root.post.img3;
+	}
+
+	Rectangle {
+		x: 12px;
+		y: parent.height - 46px;
+		width: parent.width - 24px;
+		height: 1px;
+		background: UiTheme.hairline;
+	}
+
+	for act in 3: act-btn := Rectangle {
+		property <bool> down: touch.pressed;
+		property <bool> active: (act == 0 && root.post.liked) || (act == 1 && root.post.reposted);
+		property <length> cell-w: (parent.width - 28px) / 3;
+		x: 10px + act * (self.cell-w + 4px);
+		y: parent.height - 40px;
+		width: self.cell-w;
+		height: 32px;
+		border-radius: 9px;
+		background: self.down
+			? UiTheme.accent
+			: self.active
+				? UiTheme.accent.transparentize(0.82)
+				: UiTheme.panel;
+		border-width: 1px;
+		border-color: self.down || self.active ? UiTheme.accent : UiTheme.hairline;
+		animate background { duration: 120ms; easing: ease-out; }
+
+		HorizontalLayout {
+			alignment: center;
+			spacing: 5px;
+			Rectangle {
+				width: 16px;
+				height: parent.height;
+				background: transparent;
+				InkIcon {
+					x: 0px;
+					y: (parent.height - 16px) / 2;
+					width: 16px;
+					height: 16px;
+					glyph-size: 16px;
+					source: act == 0 ? root.like-icon : act == 1 ? root.repost-icon : root.reply-icon;
+					ink: act-btn.down
+						? UiTheme.accent-text
+						: act-btn.active
+							? UiTheme.accent
+							: UiTheme.ink-muted;
+				}
+			}
+			Text {
+				text: act == 0
+					? "" + root.post.likes
+					: act == 1
+						? "" + root.post.reposts
+						: "" + root.post.replies;
+				font-size: UiTheme.font-caption;
+				font-weight: act-btn.active ? 700 : 500;
+				color: act-btn.down ? UiTheme.accent-text : UiTheme.ink;
+				vertical-alignment: center;
+			}
+		}
+
+		touch := TouchArea {
+			width: parent.width;
+			height: parent.height;
+			clicked => {
+				UiSound.play("button-released");
+				root.action(act);
+			}
+		}
+	}
+
+	if root.focused: FocusRing {
+		x: -3px;
+		y: -3px;
+		width: parent.width + 6px;
+		height: parent.height + 6px;
+		shown: true;
+	}
+}
+
+component TopSectionHeader inherits Rectangle {
+	in property <string> title;
+	in property <string> subtitle;
+
+	height: 54px;
+	background: transparent;
+
+	Text {
+		x: 16px;
+		y: 2px;
+		width: parent.width - 32px;
+		height: 34px;
+		text: root.title;
+		font-size: 26px;
+		font-weight: 800;
+		color: UiTheme.ink;
+		vertical-alignment: center;
+		overflow: elide;
+	}
+
+	Text {
+		x: 16px;
+		y: 36px;
+		width: parent.width - 32px;
+		height: 18px;
+		text: root.subtitle;
+		font-size: UiTheme.font-caption;
+		color: UiTheme.ink-muted;
+		vertical-alignment: center;
+		overflow: elide;
+	}
+}
+
+component TopProfileHeader inherits Rectangle {
+	in property <ProfileData> profile;
+	in property <image> avatar-fallback;
+	in property <float> fade: 1.0;
+
+	background: transparent;
+	opacity: root.fade;
+
+	Rectangle {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: 132px;
+		clip: true;
+		background: UiTheme.accent.transparentize(0.75);
+
+		if root.profile.has-banner: Image {
+			width: parent.width;
+			height: parent.height;
+			source: root.profile.banner;
+			image-fit: cover;
+		}
+
+		Rectangle {
+			x: 0px;
+			y: parent.height - 44px;
+			width: parent.width;
+			height: 44px;
+			background: @linear-gradient(180deg, transparent 0%, UiTheme.sky-top 100%);
+		}
+	}
+
+	Rectangle {
+		x: 16px;
+		y: 96px;
+		width: 64px;
+		height: 64px;
+		border-radius: 32px;
+		border-width: 3px;
+		border-color: UiTheme.sky-top;
+		background: UiTheme.panel;
+		clip: true;
+
+		if root.profile.has-avatar: Image {
+			width: parent.width;
+			height: parent.height;
+			source: root.profile.avatar;
+			image-fit: cover;
+		}
+		if !root.profile.has-avatar: InkIcon {
+			x: 16px;
+			y: 16px;
+			width: 32px;
+			height: 32px;
+			glyph-size: 32px;
+			source: root.avatar-fallback;
+			ink: UiTheme.accent;
+		}
+	}
+
+	Text {
+		x: 16px;
+		y: 166px;
+		width: parent.width - 32px;
+		height: 30px;
+		text: root.profile.display-name;
+		font-size: 22px;
+		font-weight: 800;
+		color: UiTheme.ink;
+		overflow: elide;
+	}
+
+	Text {
+		x: 16px;
+		y: 196px;
+		width: parent.width - 32px;
+		height: 18px;
+		text: root.profile.handle == "" ? "" : "@" + root.profile.handle;
+		font-size: UiTheme.font-caption;
+		color: UiTheme.ink-muted;
+		overflow: elide;
+	}
+
+	Text {
+		x: 16px;
+		y: 220px;
+		width: parent.width - 32px;
+		height: 76px;
+		text: root.profile.bio;
+		font-size: UiTheme.font-small;
+		color: UiTheme.ink;
+		wrap: word-wrap;
+		overflow: elide;
+	}
+
+	Text {
+		x: 16px;
+		y: 302px;
+		width: parent.width - 32px;
+		height: 20px;
+		text: root.profile.followers + " followers  ·  " + root.profile.following + " following  ·  " + root.profile.posts-count + " posts";
+		font-size: UiTheme.font-caption;
+		font-weight: 600;
+		color: UiTheme.ink-muted;
+		overflow: elide;
+	}
+}
+
+component BottomProfileBar inherits Rectangle {
+	in property <string> account;
+	in property <int> category: 0;
+	in property <image> sign-out-icon;
+	callback select-category(int);
+	callback sign-out();
+
+	height: 92px;
+	background: transparent;
+
+	Rectangle {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: 44px;
+		border-radius: 12px;
+		border-width: 1px;
+		border-color: UiTheme.panel-border;
+		background: UiTheme.panel;
+
+		Text {
+			x: 14px;
+			y: 0px;
+			width: parent.width - 134px;
+			height: parent.height;
+			text: "@" + root.account;
+			font-size: UiTheme.font-small;
+			font-weight: 700;
+			color: UiTheme.ink;
+			vertical-alignment: center;
+			overflow: elide;
+		}
+
+		Rectangle {
+			x: parent.width - 112px;
+			y: 6px;
+			width: 104px;
+			height: 32px;
+			border-radius: 8px;
+			border-width: 1px;
+			border-color: UiTheme.hairline;
+			background: out-touch.pressed ? UiTheme.accent.transparentize(0.8) : UiTheme.sky-bottom;
+
+			InkIcon {
+				x: 10px;
+				y: 7px;
+				width: 18px;
+				height: 18px;
+				glyph-size: 18px;
+				source: root.sign-out-icon;
+				ink: UiTheme.ink;
+			}
+
+			Text {
+				x: 32px;
+				y: 0px;
+				width: parent.width - 38px;
+				height: parent.height;
+				text: "Log out";
+				font-size: UiTheme.font-caption;
+				font-weight: 600;
+				color: UiTheme.ink;
+				vertical-alignment: center;
+			}
+
+			out-touch := TouchArea {
+				clicked => {
+					UiSound.play("button-released");
+					root.sign-out();
+				}
+			}
+		}
+	}
+
+	Rectangle {
+		x: 0px;
+		y: 52px;
+		width: parent.width;
+		height: 38px;
+		border-radius: 10px;
+		background: UiTheme.panel;
+		border-width: 1px;
+		border-color: UiTheme.panel-border;
+
+		for cat[i] in ["Posts", "Replies", "Media", "Likes"]: Rectangle {
+			property <length> tab-w: (parent.width - 6px) / 4;
+			property <bool> active: root.category == i;
+			x: 3px + i * self.tab-w;
+			y: 3px;
+			width: self.tab-w;
+			height: parent.height - 6px;
+			border-radius: 7px;
+			background: self.active
+				? UiTheme.accent
+				: cat-touch.pressed
+					? UiTheme.accent.transparentize(0.75)
+					: transparent;
+			animate background { duration: 120ms; easing: ease-out; }
+
+			Text {
+				width: parent.width;
+				height: parent.height;
+				text: cat;
+				font-size: UiTheme.font-caption;
+				font-weight: parent.active ? 700 : 500;
+				color: parent.active ? UiTheme.accent-text : UiTheme.ink;
+				horizontal-alignment: center;
+				vertical-alignment: center;
+			}
+
+			cat-touch := TouchArea {
+				clicked => {
+					UiSound.play("button-released");
+					root.select-category(i);
+				}
+			}
+		}
+	}
+}
+
+component BottomThreadBar inherits Rectangle {
+	in property <image> back-icon;
+	callback back();
+
+	height: 44px;
+	border-radius: 12px;
+	border-width: 1px;
+	border-color: UiTheme.panel-border;
+	background: back-touch.pressed ? UiTheme.accent.transparentize(0.82) : UiTheme.panel;
+
+	InkIcon {
+		x: 12px;
+		y: 12px;
+		width: 20px;
+		height: 20px;
+		glyph-size: 20px;
+		source: root.back-icon;
+		ink: UiTheme.ink;
+	}
+
+	Text {
+		x: 40px;
+		y: 0px;
+		width: parent.width - 52px;
+		height: parent.height;
+		text: "Back to feed";
+		font-size: UiTheme.font-body;
+		font-weight: 700;
+		color: UiTheme.ink;
+		vertical-alignment: center;
+	}
+
+	back-touch := TouchArea {
+		clicked => {
+			UiSound.play("return");
+			root.back();
+		}
+	}
+}
+
+component BottomSearchBar inherits Rectangle {
+	in property <string> query;
+	in property <image> search-icon;
+	callback prompt();
+
+	height: 44px;
+	border-radius: 12px;
+	border-width: 1px;
+	border-color: UiTheme.panel-border;
+	background: search-touch.pressed ? UiTheme.accent.transparentize(0.84) : UiTheme.panel;
+
+	InkIcon {
+		x: 12px;
+		y: 12px;
+		width: 20px;
+		height: 20px;
+		glyph-size: 20px;
+		source: root.search-icon;
+		ink: UiTheme.ink-muted;
+	}
+
+	Text {
+		x: 40px;
+		y: 0px;
+		width: parent.width - 52px;
+		height: parent.height;
+		text: root.query == "" ? "Tap to search Bluesky posts…" : root.query;
+		font-size: UiTheme.font-body;
+		color: root.query == "" ? UiTheme.ink-muted : UiTheme.ink;
+		vertical-alignment: center;
+		overflow: elide;
+	}
+
+	search-touch := TouchArea {
+		clicked => {
+			UiSound.play("button-released");
+			root.prompt();
+		}
+	}
+}
+
+export component BlueskySurface inherits Window {
+	in property <string> window-title: "clam-applet-span";
+	title: root.window-title;
+	no-frame: true;
+	preferred-width: UiTheme.min-width;
+	preferred-height: UiTheme.min-height * 2.0;
+	min-width: 0px;
+	min-height: 0px;
+	max-width: 100000px;
+	max-height: 100000px;
+
+	in property <[FeedPost]> posts;
+	in property <ProfileData> profile;
+	in property <string> account: "";
+	in property <string> status: "";
+	in property <int> page: 0;
+	in property <int> profile-category: 0;
+	in property <bool> in-thread: false;
+	in property <length> total-content-height: 0px;
+	in property <int> cursor: 0;
+	in property <bool> focus-visible: false;
+
+	in property <image> home-icon;
+	in property <image> mentions-icon;
+	in property <image> search-icon;
+	in property <image> profile-icon;
+	in property <image> compose-icon;
+	in property <image> avatar-icon;
+	in property <image> like-icon;
+	in property <image> repost-icon;
+	in property <image> reply-icon;
+	in property <image> back-icon;
+	in property <image> next-icon;
+	in property <image> close-icon;
+	in property <image> image-icon;
+	in property <image> sign-out-icon;
+	in property <image> play-icon;
+	in property <string> search-query: "";
+
+	// Compose mode state
+	in property <bool> composing: false;
+	in property <bool> keyboard-open: false;
+	in property <string> compose-reply-to: "";
+	in property <string> compose-text: "";
+	in property <string> compose-before: "";
+	in property <string> compose-after: "";
+	in property <int> compose-remaining: 300;
+	in property <[DraftPhoto]> compose-photos;
+
+	// Lightbox state (single-panel image viewer like the shell's)
+	in property <bool> lightbox-open: false;
+	in property <image> lightbox-image;
+	in property <float> lightbox-width: 1;
+	in property <float> lightbox-height: 1;
+	in property <string> lightbox-alt: "";
+	in property <int> lightbox-index: 0;
+	in property <int> lightbox-total: 0;
+	in-out property <int> lightbox-zoom: 100;
+	in-out property <float> lightbox-rotation: 0.0;
+	in-out property <bool> lightbox-on-bottom: false;
+
+	callback selected(int);
+	callback select-profile-category(int);
+	callback back();
+	callback sign-out();
+	callback search-prompt();
+	callback primary-action();
+	callback action(int, int);
+	callback tap-post(length, length);
+	callback lightbox-prev();
+	callback lightbox-next();
+	callback lightbox-close();
+	callback compose-edit-text();
+	callback compose-add-photo();
+	callback compose-remove-photo(int);
+	callback compose-cancel();
+	callback compose-submit();
+
+	private property <length> header-bottom: (root.page == 3 && !root.in-thread && root.account != "") ? 32px : 92px;
+	private property <length> nav-height: 54px;
+	private property <length> feed-viewport-height: max(0px, root.height - root.header-bottom - root.nav-height);
+	// Start scrolling at the top of the bottom screen, just like the text editor.
+	private property <length> feed-base: max(0px, (root.height / 2) - root.header-bottom + 10px);
+	private property <length> top-bar-offset: root.in-thread
+		? 54px
+		: (root.page == 3 && root.account != "")
+			? 100px
+			: root.page == 2
+				? 54px
+				: 0px;
+	private property <float> banner-fade: clamp(1.0 - (feed-scroll.scroll / 140px), 0.0, 1.0);
+
+	public function scroll_by(delta: length) { feed-scroll.scroll_by(delta); }
+	public function scroll_to(value: length) { feed-scroll.scroll_to(value); }
+	public function glide_to(value: length) { feed-scroll.glide_to(value); }
+
+	background: @linear-gradient(180deg, UiTheme.sky-top 0%, UiTheme.sky-bottom 100%);
+
+	if !root.composing && !root.lightbox-open && (root.page != 3 || root.in-thread || root.account == ""): TopSectionHeader {
+		x: 0px;
+		y: 34px;
+		width: parent.width;
+		title: root.in-thread
+			? "Thread"
+			: root.page == 0
+				? "Home"
+				: root.page == 1
+					? "Notifications"
+					: root.page == 2
+						? "Search"
+						: "Profile";
+		subtitle: root.status != ""
+			? root.status
+			: root.account == ""
+				? "Not signed in"
+				: "@" + root.account;
+	}
+
+	if !root.composing && !root.lightbox-open && root.page == 3 && !root.in-thread && root.account != "": TopProfileHeader {
+		x: 0px;
+		y: 28px;
+		width: parent.width;
+		height: 330px;
+		profile: root.profile;
+		avatar-fallback: root.avatar-icon;
+		fade: root.banner-fade;
+	}
+
+	Rectangle {
+		visible: !root.composing && !root.lightbox-open;
+		x: 0px;
+		y: root.header-bottom;
+		width: parent.width;
+		height: root.feed-viewport-height;
+		clip: true;
+
+		feed-scroll := ClamScroll {
+			x: 0px;
+			y: 0px;
+			width: parent.width;
+			height: parent.height;
+			content-height: max(
+				parent.height,
+				root.feed-base + root.top-bar-offset + root.total-content-height + 84px
+			);
+			interactive: !root.composing && !root.lightbox-open;
+			tapped(cx, cy) => {
+				root.tap-post(cx, cy - root.feed-base - root.top-bar-offset);
+			}
+
+			if root.in-thread: BottomThreadBar {
+				x: 12px;
+				y: root.feed-base;
+				width: parent.width - 24px;
+				back-icon: root.back-icon;
+				back => { root.back(); }
+			}
+
+			if !root.in-thread && root.page == 2: BottomSearchBar {
+				x: 12px;
+				y: root.feed-base;
+				width: parent.width - 24px;
+				query: root.search-query;
+				search-icon: root.search-icon;
+				prompt => { root.search-prompt(); }
+			}
+
+			if !root.in-thread && root.page == 3 && root.account != "": BottomProfileBar {
+				x: 12px;
+				y: root.feed-base;
+				width: parent.width - 24px;
+				account: root.account;
+				category: root.profile-category;
+				sign-out-icon: root.sign-out-icon;
+				select-category(cat) => { root.select-profile-category(cat); }
+				sign-out => { root.sign-out(); }
+			}
+
+			for post[i] in root.posts: PostCard {
+				property <length> indent: post.reply-depth * 14px;
+				x: 12px + self.indent;
+				y: root.feed-base + root.top-bar-offset + post.card-y;
+				width: parent.width - 24px - self.indent;
+				height: post.card-height;
+				post: post;
+				avatar-fallback: root.avatar-icon;
+				like-icon: root.like-icon;
+				repost-icon: root.repost-icon;
+				reply-icon: root.reply-icon;
+				play-icon: root.play-icon;
+				focused: root.focus-visible && root.cursor == i + 5;
+				action(act) => { root.action(i, act); }
+			}
+		}
+	}
+
+	// Floating Action Button for composing a new post (or signing in).
+	if !root.composing && !root.lightbox-open: Rectangle {
+		property <bool> down: fab-touch.pressed;
+		x: parent.width - 68px;
+		y: parent.height - root.nav-height - 66px;
+		width: 54px;
+		height: 54px;
+		border-radius: 27px;
+		border-width: 1px;
+		border-color: UiTheme.accent.darker(0.16);
+		background: self.down
+			? UiTheme.accent.darker(0.2)
+			: @linear-gradient(180deg, UiTheme.accent.brighter(0.1) 0%, UiTheme.accent 100%);
+		drop-shadow-blur: 12px;
+		drop-shadow-offset-y: 3px;
+		drop-shadow-color: UiTheme.window-shadow;
+		animate background { duration: 120ms; easing: ease-out; }
+
+		InkIcon {
+			x: 15px;
+			y: 15px;
+			width: 24px;
+			height: 24px;
+			glyph-size: 24px;
+			source: root.compose-icon;
+			ink: UiTheme.accent-text;
+		}
+
+		if root.focus-visible && root.cursor == 4: FocusRing {
+			x: -3px;
+			y: -3px;
+			width: parent.width + 6px;
+			height: parent.height + 6px;
+			shown: true;
+		}
+
+		fab-touch := TouchArea {
+			clicked => {
+				UiSound.play("button-released");
+				root.primary-action();
+			}
+		}
+	}
+
+	if !root.composing && !root.lightbox-open: SegmentedNavigation {
+		x: 0px;
+		y: parent.height - root.nav-height;
+		width: parent.width;
+		height: root.nav-height;
+		labels: ["Home", "Notifications", "Search", "Profile"];
+		icons: [root.home-icon, root.mentions-icon, root.search-icon, root.profile-icon];
+		selected: root.page;
+		focus-index: root.cursor <= 3 ? root.cursor : -1;
+		focus-visible: root.focus-visible;
+		selected-changed(index) => { root.selected(index); }
+	}
+
+	// Split-panel Compose screen: top panel shows live preview, counter & photos;
+	// bottom panel shows compose controls or yields to the system keyboard.
+	if root.composing: Rectangle {
+		x: 0px;
+		y: 32px;
+		width: parent.width;
+		height: parent.height - 32px;
+		background: transparent;
+
+		// Top screen live preview card
+		Rectangle {
+			x: 12px;
+			y: 8px;
+			width: parent.width - 24px;
+			height: 332px;
+			border-radius: UiTheme.card-radius;
+			border-width: 1px;
+			border-color: UiTheme.panel-border;
+			background: UiTheme.panel;
+			drop-shadow-blur: 8px;
+			drop-shadow-offset-y: 2px;
+			drop-shadow-color: UiTheme.window-shadow;
+
+			Text {
+				x: 14px;
+				y: 10px;
+				width: parent.width - 104px;
+				height: 24px;
+				text: root.compose-reply-to == ""
+					? "New post as @" + root.account
+					: "Reply to @" + root.compose-reply-to;
+				font-size: UiTheme.font-body;
+				font-weight: 700;
+				color: UiTheme.ink;
+				overflow: elide;
+			}
+
+			Rectangle {
+				x: parent.width - 84px;
+				y: 8px;
+				width: 72px;
+				height: 26px;
+				border-radius: 13px;
+				background: root.compose-remaining < 0
+					? #d94343
+					: root.compose-remaining <= 30
+						? UiTheme.accent-strong
+						: UiTheme.sky-bottom;
+				Text {
+					width: parent.width;
+					height: parent.height;
+					text: root.compose-remaining + "/300";
+					font-size: UiTheme.font-caption;
+					font-weight: 700;
+					color: root.compose-remaining < 0 ? #ffffff : UiTheme.ink;
+					horizontal-alignment: center;
+					vertical-alignment: center;
+				}
+			}
+
+			Rectangle {
+				x: 12px;
+				y: 42px;
+				width: parent.width - 24px;
+				height: 1px;
+				background: UiTheme.hairline;
+			}
+
+			Text {
+				x: 14px;
+				y: 50px;
+				width: parent.width - 28px;
+				height: root.compose-photos.length > 0 ? 170px : 264px;
+				text: root.compose-text == "" && !root.keyboard-open
+					? "Tap Edit text below to write your post…"
+					: root.keyboard-open
+						? root.compose-before + "|" + root.compose-after
+						: root.compose-text;
+				font-size: UiTheme.font-body;
+				color: root.compose-text == "" && !root.keyboard-open ? UiTheme.ink-muted : UiTheme.ink;
+				wrap: word-wrap;
+				vertical-alignment: top;
+				overflow: elide;
+			}
+
+			if root.compose-photos.length > 0: Rectangle {
+				x: 12px;
+				y: 230px;
+				width: parent.width - 24px;
+				height: 92px;
+				border-radius: 10px;
+				background: UiTheme.sky-bottom;
+				border-width: 1px;
+				border-color: UiTheme.hairline;
+
+				Text {
+					x: 10px;
+					y: 4px;
+					width: parent.width - 20px;
+					height: 18px;
+					text: root.compose-photos.length > 4
+						? root.compose-photos.length + "/10 photos (Gallery embed)"
+						: root.compose-photos.length + "/10 photos attached";
+					font-size: UiTheme.font-micro;
+					font-weight: 600;
+					color: UiTheme.ink-muted;
+				}
+
+				for photo[idx] in root.compose-photos: Rectangle {
+					visible: idx < 6;
+					x: 10px + idx * 72px;
+					y: 24px;
+					width: 64px;
+					height: 60px;
+					border-radius: 8px;
+					clip: true;
+					background: UiTheme.panel;
+					Image {
+						width: parent.width;
+						height: parent.height;
+						source: photo.thumb;
+						image-fit: cover;
+					}
+					if idx == 5 && root.compose-photos.length > 6: Rectangle {
+						width: parent.width;
+						height: parent.height;
+						background: #00000088;
+						Text {
+							width: parent.width;
+							height: parent.height;
+							text: "+" + (root.compose-photos.length - 5);
+							color: #ffffff;
+							font-size: UiTheme.font-body;
+							font-weight: 700;
+							horizontal-alignment: center;
+							vertical-alignment: center;
+						}
+					}
+				}
+			}
+		}
+
+		// Bottom screen controls (hidden while system keyboard occupies bottom screen)
+		if !root.keyboard-open: Rectangle {
+			x: 0px;
+			y: 352px;
+			width: parent.width;
+			height: parent.height - 352px;
+			background: transparent;
+
+			Rectangle {
+				x: 16px;
+				y: 18px;
+				width: parent.width - 32px;
+				height: 64px;
+				border-radius: 14px;
+				border-width: 1px;
+				border-color: edit-touch.pressed ? UiTheme.accent : UiTheme.panel-border;
+				background: edit-touch.pressed ? UiTheme.accent : UiTheme.panel;
+				drop-shadow-blur: 6px;
+				drop-shadow-offset-y: 2px;
+				drop-shadow-color: UiTheme.window-shadow;
+
+				HorizontalLayout {
+					alignment: center;
+					spacing: 10px;
+					Rectangle {
+						width: 24px;
+						height: parent.height;
+						background: transparent;
+						InkIcon {
+							x: 0px;
+							y: (parent.height - 24px) / 2;
+							width: 24px;
+							height: 24px;
+							glyph-size: 24px;
+							source: root.compose-icon;
+							ink: edit-touch.pressed ? UiTheme.accent-text : UiTheme.accent;
+						}
+					}
+					Text {
+						text: root.compose-text == "" ? "Edit post text" : "Continue editing text";
+						font-size: UiTheme.font-large;
+						font-weight: 600;
+						color: edit-touch.pressed ? UiTheme.accent-text : UiTheme.ink;
+						vertical-alignment: center;
+					}
+				}
+
+				edit-touch := TouchArea {
+					clicked => {
+						UiSound.play("button-released");
+						root.compose-edit-text();
+					}
+				}
+			}
+
+			Rectangle {
+				x: 16px;
+				y: 96px;
+				width: parent.width - 32px;
+				height: 56px;
+				border-radius: 14px;
+				border-width: 1px;
+				border-color: photo-touch.pressed ? UiTheme.accent : UiTheme.panel-border;
+				background: photo-touch.pressed ? UiTheme.accent : UiTheme.panel;
+				drop-shadow-blur: 6px;
+				drop-shadow-offset-y: 2px;
+				drop-shadow-color: UiTheme.window-shadow;
+
+				HorizontalLayout {
+					alignment: center;
+					spacing: 10px;
+					Rectangle {
+						width: 22px;
+						height: parent.height;
+						background: transparent;
+						InkIcon {
+							x: 0px;
+							y: (parent.height - 22px) / 2;
+							width: 22px;
+							height: 22px;
+							glyph-size: 22px;
+							source: root.image-icon;
+							ink: photo-touch.pressed ? UiTheme.accent-text : UiTheme.accent;
+						}
+					}
+					Text {
+						text: "Add photo (" + root.compose-photos.length + "/10)";
+						font-size: UiTheme.font-body;
+						font-weight: 600;
+						color: photo-touch.pressed ? UiTheme.accent-text : UiTheme.ink;
+						vertical-alignment: center;
+					}
+				}
+
+				photo-touch := TouchArea {
+					clicked => {
+						UiSound.play("button-released");
+						root.compose-add-photo();
+					}
+				}
+			}
+
+			// Removable attached photo chips
+			if root.compose-photos.length > 0: Rectangle {
+				x: 16px;
+				y: 164px;
+				width: parent.width - 32px;
+				height: 144px;
+				background: transparent;
+
+				for photo[idx] in root.compose-photos: Rectangle {
+					visible: idx < 6;
+					property <int> chip-col: mod(idx, 2);
+					property <int> chip-row: floor(idx / 2);
+					property <length> chip-w: (parent.width - 8px) / 2;
+					x: self.chip-col * (self.chip-w + 8px);
+					y: self.chip-row * 44px;
+					width: self.chip-w;
+					height: 36px;
+					border-radius: 10px;
+					background: UiTheme.panel;
+					border-width: 1px;
+					border-color: UiTheme.hairline;
+
+					Text {
+						x: 10px;
+						y: 0px;
+						width: parent.width - 40px;
+						height: parent.height;
+						text: photo.name;
+						font-size: UiTheme.font-caption;
+						color: UiTheme.ink;
+						vertical-alignment: center;
+						overflow: elide;
+					}
+
+					Rectangle {
+						x: parent.width - 30px;
+						y: 6px;
+						width: 24px;
+						height: 24px;
+						border-radius: 12px;
+						background: rm-touch.pressed ? #d94343 : UiTheme.sky-bottom;
+						InkIcon {
+							x: 4px;
+							y: 4px;
+							width: 16px;
+							height: 16px;
+							glyph-size: 16px;
+							source: root.close-icon;
+							ink: rm-touch.pressed ? #ffffff : UiTheme.ink-muted;
+						}
+						rm-touch := TouchArea {
+							clicked => {
+								UiSound.play("button-released");
+								root.compose-remove-photo(idx);
+							}
+						}
+					}
+				}
+			}
+
+			Rectangle {
+				x: 0px;
+				y: parent.height - 48px;
+				width: parent.width;
+				height: 48px;
+				background: UiTheme.bar;
+			}
+			Rectangle {
+				x: 0px;
+				y: parent.height - 49px;
+				width: parent.width;
+				height: 1px;
+				background: UiTheme.ink-muted;
+				opacity: 0.35;
+			}
+			SheetBar {
+				x: 0px;
+				y: parent.height - 48px;
+				width: parent.width;
+				height: 48px;
+				cancel-label: "Cancel";
+				accept-label: "Post";
+				accept-face: KeyFace.accent;
+				cancelled => { root.compose-cancel(); }
+				accepted => { root.compose-submit(); }
+			}
+		}
+	}
+
+	// Single-panel image viewer (matches the shell image viewer: top screen image,
+	// bottom screen ImageMenu + Close, with option to move image to bottom screen).
+	if root.lightbox-open: Rectangle {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		background: transparent;
+
+		// Top screen (non-touch)
+		Rectangle {
+			x: 0px;
+			y: 0px;
+			width: parent.width;
+			height: parent.height / 2;
+			background: #0b0b0d;
+			clip: true;
+
+			if !root.lightbox-on-bottom: ImageView {
+				x: 0px;
+				y: 0px;
+				width: parent.width;
+				height: parent.height;
+				picture: root.lightbox-image;
+				natural-width: root.lightbox-width;
+				natural-height: root.lightbox-height;
+				scale: root.lightbox-zoom / 100.0;
+				rotation: root.lightbox-rotation;
+			}
+
+			if root.lightbox-on-bottom: Text {
+				x: 24px;
+				y: 48px;
+				width: parent.width - 48px;
+				height: parent.height - 96px;
+				text: root.lightbox-alt != ""
+					? (root.lightbox-index + 1) + " / " + root.lightbox-total + "\n\n" + root.lightbox-alt
+					: (root.lightbox-index + 1) + " / " + root.lightbox-total;
+				color: #f4f6f7;
+				font-size: UiTheme.font-body;
+				wrap: word-wrap;
+				horizontal-alignment: center;
+				vertical-alignment: center;
+			}
+		}
+
+		// Bottom screen (touch controls)
+		Rectangle {
+			x: 0px;
+			y: parent.height / 2;
+			width: parent.width;
+			height: parent.height / 2;
+			background: UiTheme.sky-bottom;
+			clip: true;
+
+			if root.lightbox-on-bottom: ImageView {
+				x: 0px;
+				y: 0px;
+				width: parent.width;
+				height: parent.height - 52px;
+				picture: root.lightbox-image;
+				natural-width: root.lightbox-width;
+				natural-height: root.lightbox-height;
+				scale: root.lightbox-zoom / 100.0;
+				rotation: root.lightbox-rotation;
+			}
+
+			if !root.lightbox-on-bottom: Rectangle {
+				x: 12px;
+				y: 12px;
+				width: parent.width - 24px;
+				height: 112px;
+				border-radius: UiTheme.card-radius;
+				border-width: 1px;
+				border-color: UiTheme.panel-border;
+				background: UiTheme.panel;
+
+				ImageMenu {
+					x: 0px;
+					y: 0px;
+					width: parent.width;
+					height: parent.height;
+					zoom: root.lightbox-zoom;
+					previous => { root.lightbox-prev(); }
+					next => { root.lightbox-next(); }
+					rotated => { root.lightbox-rotation = root.lightbox-rotation + 90.0; }
+					moved => { root.lightbox-on-bottom = !root.lightbox-on-bottom; }
+					zoomed(v) => { root.lightbox-zoom = v; }
+					zoomed-in => { root.lightbox-zoom = min(400, root.lightbox-zoom + 25); }
+					zoomed-out => { root.lightbox-zoom = max(100, root.lightbox-zoom - 25); }
+				}
+			}
+
+			if !root.lightbox-on-bottom: Text {
+				x: 16px;
+				y: 132px;
+				width: parent.width - 32px;
+				height: 22px;
+				text: (root.lightbox-index + 1) + " / " + root.lightbox-total;
+				color: UiTheme.ink-muted;
+				font-size: UiTheme.font-small;
+				font-weight: 700;
+				horizontal-alignment: center;
+				vertical-alignment: center;
+			}
+
+			if !root.lightbox-on-bottom && root.lightbox-alt != "": Rectangle {
+				x: 16px;
+				y: 160px;
+				width: parent.width - 32px;
+				height: parent.height - 220px;
+				border-radius: 10px;
+				background: UiTheme.panel;
+				border-width: 1px;
+				border-color: UiTheme.panel-border;
+				Text {
+					x: 12px;
+					y: 8px;
+					width: parent.width - 24px;
+					height: parent.height - 16px;
+					text: root.lightbox-alt;
+					color: UiTheme.ink;
+					font-size: UiTheme.font-caption;
+					wrap: word-wrap;
+					overflow: elide;
+					vertical-alignment: center;
+					horizontal-alignment: center;
+				}
+			}
+
+			Rectangle {
+				x: 0px;
+				y: parent.height - 48px;
+				width: parent.width;
+				height: 48px;
+				background: UiTheme.bar;
+			}
+			Rectangle {
+				x: 0px;
+				y: parent.height - 49px;
+				width: parent.width;
+				height: 1px;
+				background: UiTheme.ink-muted;
+				opacity: 0.35;
+			}
+			SheetBar {
+				x: 0px;
+				y: parent.height - 48px;
+				width: parent.width;
+				height: 48px;
+				cancel-label: "Close";
+				accept-label: root.lightbox-on-bottom ? "Top" : "Pan";
+				accept-face: KeyFace.light;
+				cancelled => { root.lightbox-close(); }
+				accepted => { root.lightbox-on-bottom = !root.lightbox-on-bottom; }
+			}
+		}
+	}
+}

@@ -1,0 +1,816 @@
+// The generic config editor's sheet.
+//
+// The editor is the view settings sheet: a near-white card flush with the top
+// and bottom of the panel and inset from the sides over the dimmed folder,
+// with a centred header and a scrolling body. The options themselves are the
+// SSH settings' light plates. A single focus border brackets the current row.
+//
+// The top panel keeps whatever the folder behind it shows, darkened, and
+// anchors the focused option's help text to its bottom edge.
+
+import { UiTheme } from "theme.slint";
+import { UiSound } from "sound.slint";
+import { CornerBand, Key, KeyFace, Scanlines, SegmentGroup, ToggleSwitch } from "controls.slint";
+import { SelectDialog, SelectOption } from "select-dialog.slint";
+import { SystemDialog, DialogKind, DialogAnswer, DialogOption } from "system-dialog.slint";
+import { NumberDialog, NumberField } from "number-dialog.slint";
+import { ClamScroll } from "scroll.slint";
+import { InkIcon } from "../hishell-toolkit/ui/icon.slint";
+import { FocusRing } from "focus.slint";
+
+// The sheet's fixed geometry. The tap mapping in Rust and Slint uses the same
+// numbers, so a row is always exactly where the content coordinate says.
+global EditorMetrics {
+	out property <length> header-height: 60px;
+	out property <length> card-margin: 36px;
+	out property <length> card-pad: 24px;
+	out property <length> scroll-gutter: 26px;
+	out property <length> row-height: 84px;
+	out property <length> row-gap: 8px;
+	out property <length> row-stride: 92px;
+	out property <length> category-height: 64px;
+	out property <length> category-gap: 12px;
+	out property <length> category-stride: 76px;
+	out property <length> chip-size: 44px;
+	out property <length> scroll-margin: 8px;
+}
+
+export struct ConfigRow {
+	// 1 select, 2 number, 3 toggle, 4 text, 5 action.
+	kind: int,
+	title: string,
+	value: string,
+	on: bool,
+	choices: [string],
+	selected: int,
+	number: int,
+	minimum: int,
+	maximum: int,
+}
+
+export struct CategoryRow {
+	title: string,
+	detail: string,
+}
+
+component InlineSpinBox inherits Rectangle {
+	in property <int> value: 0;
+	in property <int> minimum: 0;
+	in property <int> maximum: 0;
+	callback stepped(int);
+
+	width: 164px;
+	height: 42px;
+	property <bool> can-down: root.value > root.minimum;
+	property <bool> can-up: root.value < root.maximum;
+
+	Rectangle {
+		x: 42px;
+		y: 0px;
+		width: 80px;
+		height: parent.height;
+		border-radius: 9px;
+		background: @linear-gradient(180deg, UiTheme.dialog-key-pressed-top 0%, UiTheme.dialog-key-pressed-bottom 100%);
+		border-width: 1px;
+		border-color: UiTheme.dialog-key-edge;
+
+		Text {
+			x: 4px;
+			y: 0px;
+			width: parent.width - 8px;
+			height: parent.height;
+			text: "" + root.value;
+			color: UiTheme.dialog-ink;
+			font-size: UiTheme.font-title;
+			font-weight: 600;
+			horizontal-alignment: center;
+			vertical-alignment: center;
+			overflow: elide;
+			wrap: no-wrap;
+		}
+	}
+
+	Key {
+		x: 0px;
+		y: 0px;
+		width: 38px;
+		height: parent.height;
+		face: KeyFace.light;
+		radius: 9px;
+		all-corners: true;
+		shadow: false;
+		has-icon: true;
+		icon-tinted: true;
+		icon-color: root.can-down ? UiTheme.accent : UiTheme.dialog-muted;
+		icon-size: 18px;
+		icon: @image-url("../../../assets/icons/actions/24/go-previous.svg");
+		interactive: root.can-down;
+		repeatable: root.can-down;
+		clicked => { root.stepped(-1); }
+		repeated => { root.stepped(-1); }
+	}
+
+	Key {
+		x: 126px;
+		y: 0px;
+		width: 38px;
+		height: parent.height;
+		face: KeyFace.light;
+		radius: 9px;
+		all-corners: true;
+		shadow: false;
+		has-icon: true;
+		icon-tinted: true;
+		icon-color: root.can-up ? UiTheme.accent : UiTheme.dialog-muted;
+		icon-size: 18px;
+		icon: @image-url("../../../assets/icons/actions/24/go-next.svg");
+		interactive: root.can-up;
+		repeatable: root.can-up;
+		clicked => { root.stepped(1); }
+		repeated => { root.stepped(1); }
+	}
+}
+
+// One option: a light plate on the sheet with its whole title wrapping rather
+// than being clipped, and the value or switch in a column of its own.
+component ConfigRowView inherits Rectangle {
+	in property <ConfigRow> entry;
+	in property <bool> pressed: false;
+	in property <bool> focused: false;
+	in property <bool> cursor-visible: false;
+	callback choice-selected(int);
+	callback stepped(int);
+
+	height: EditorMetrics.row-height;
+	background: transparent;
+	border-width: 0px;
+	border-radius: 12px;
+
+	property <bool> inline-choice: root.entry.kind == 1
+		&& root.entry.choices.length >= 2
+		&& root.entry.choices.length <= 3;
+	property <bool> spinbox: root.entry.kind == 2;
+	property <bool> inline-control: root.inline-choice || root.spinbox;
+
+	// The right-hand column: the switch needs its own fixed slot; a value may
+	// take up to a little under half the plate.
+	property <length> reserve: root.entry.kind == 3
+		? 84px
+		: min(root.width * 0.42, 168px);
+	property <length> title-width: max(0px, root.width - root.reserve - 32px);
+
+	changed pressed => {
+		UiSound.play(root.pressed ? "button-pressed" : "button-released");
+	}
+
+	if root.inline-control: Text {
+		x: 16px;
+		y: 4px;
+		width: max(0px, parent.width - 32px);
+		height: 24px;
+		text: root.entry.title;
+		color: UiTheme.dialog-ink;
+		font-size: UiTheme.font-body;
+		vertical-alignment: center;
+		overflow: elide;
+		wrap: no-wrap;
+	}
+
+	if root.inline-choice: SegmentGroup {
+		x: 16px;
+		y: 32px;
+		width: max(0px, parent.width - 32px);
+		height: 42px;
+		options: root.entry.choices;
+		current: root.entry.selected;
+		label-size: UiTheme.font-caption;
+		selected(index) => { root.choice-selected(index); }
+	}
+
+	if root.spinbox: InlineSpinBox {
+		x: max(0px, parent.width - self.width - 16px);
+		y: 32px;
+		value: root.entry.number;
+		minimum: root.entry.minimum;
+		maximum: root.entry.maximum;
+		stepped(delta) => { root.stepped(delta); }
+	}
+
+	if !root.inline-control: Text {
+		x: 16px;
+		y: root.pressed ? 9px : 8px;
+		width: root.title-width;
+		height: parent.height - 16px;
+		text: root.entry.title;
+		color: UiTheme.dialog-ink;
+		font-size: UiTheme.font-body;
+		vertical-alignment: center;
+		wrap: word-wrap;
+		overflow: elide;
+	}
+
+	if !root.inline-control && root.entry.kind == 1: Key {
+		x: parent.width - root.reserve;
+		y: (parent.height - self.height) / 2;
+		width: root.reserve;
+		height: 44px;
+		face: KeyFace.light;
+		radius: 12px;
+		all-corners: true;
+		interactive: false;
+		pressed: root.pressed;
+		label: root.entry.value;
+		label-color: UiTheme.dialog-ink;
+		label-size: UiTheme.font-body;
+	}
+
+	if !root.inline-control && root.entry.kind != 1 && root.entry.kind != 3: Text {
+		x: parent.width - root.reserve;
+		y: root.pressed ? 9px : 8px;
+		width: root.reserve - 8px;
+		height: parent.height - 16px;
+		text: root.entry.value;
+		color: root.entry.kind == 5 ? UiTheme.accent : UiTheme.dialog-muted;
+		font-size: UiTheme.font-body;
+		font-weight: root.entry.kind == 5 ? 600 : 400;
+		horizontal-alignment: right;
+		vertical-alignment: center;
+		wrap: word-wrap;
+		overflow: elide;
+	}
+
+	if !root.inline-control && root.entry.kind == 3: ToggleSwitch {
+		x: parent.width - 72px;
+		y: (parent.height - self.height) / 2 + (root.pressed ? 1px : 0px);
+		on: root.entry.on;
+		interactive: false;
+	}
+
+	// The ring lives inside the row, so it follows the row through the scroll
+	// instead of being placed from a second copy of the geometry.
+	if root.focused: FocusRing {
+		x: 2px;
+		y: 2px;
+		width: max(0px, parent.width - 4px);
+		height: max(0px, parent.height - 4px);
+		shown: root.cursor-visible;
+	}
+}
+
+// A category door: a raised key with the category name, an option count and a
+// chevron, the same face the settings lists use.
+component CategoryRowView inherits Rectangle {
+	in property <CategoryRow> entry;
+	in property <bool> pressed: false;
+	in property <bool> focused: false;
+	in property <bool> cursor-visible: false;
+
+	height: EditorMetrics.category-height;
+	background: root.pressed
+		? @linear-gradient(180deg, UiTheme.dialog-groove-top 0%, UiTheme.dialog-groove-bottom 100%)
+		: @linear-gradient(180deg, UiTheme.dialog-key-top 0%, UiTheme.dialog-key-bottom 100%);
+	border-width: 1px;
+	border-color: root.pressed
+		? UiTheme.dialog-key-edge.darker(0.18)
+		: UiTheme.dialog-key-edge;
+	border-radius: 10px;
+
+	changed pressed => {
+		UiSound.play(root.pressed ? "button-pressed" : "button-released");
+	}
+
+	Text {
+		x: 16px;
+		y: root.pressed ? 1px : 0px;
+		width: max(0px, parent.width - 120px);
+		height: parent.height - (root.pressed ? 1px : 0px);
+		text: root.entry.title;
+		color: UiTheme.dialog-ink;
+		font-size: UiTheme.font-large;
+		vertical-alignment: center;
+		overflow: elide;
+	}
+	Text {
+		x: parent.width - 126px;
+		y: root.pressed ? 1px : 0px;
+		width: 86px;
+		height: parent.height - (root.pressed ? 1px : 0px);
+		text: root.entry.detail;
+		color: UiTheme.dialog-muted;
+		font-size: UiTheme.font-caption;
+		horizontal-alignment: right;
+		vertical-alignment: center;
+		overflow: elide;
+	}
+	InkIcon {
+		x: parent.width - 34px;
+		y: (parent.height - 20px) / 2 + (root.pressed ? 1px : 0px);
+		width: 20px;
+		height: 20px;
+		source: @image-url("../../../assets/icons/actions/24/go-next.svg");
+		ink: UiTheme.dialog-muted;
+	}
+
+	if root.focused: FocusRing {
+		x: 2px;
+		y: 2px;
+		width: max(0px, parent.width - 4px);
+		height: max(0px, parent.height - 4px);
+		shown: root.cursor-visible;
+	}
+}
+
+// The sheet's scrollbar: a grey groove with a white rounded handle and a grip
+// line in the middle.
+component ScrollTrack inherits Rectangle {
+	in property <length> scroll: 0px;
+	in property <length> max-scroll: 0px;
+	in property <length> content-height: 0px;
+	in property <length> view-height: 0px;
+
+	width: 16px;
+	border-radius: 8px;
+	background: @linear-gradient(180deg, UiTheme.scroll-track 0%, UiTheme.dialog-groove-top 100%);
+	border-width: 1px;
+	border-color: UiTheme.hairline;
+	visible: root.max-scroll > 1px;
+
+	property <length> thumb-height: clamp(
+		self.height * root.view-height / max(root.content-height, 1px),
+		44px,
+		132px,
+	);
+	property <float> ratio: clamp(root.scroll / max(root.max-scroll, 1px), 0, 1);
+
+	Rectangle {
+		x: 1px;
+		y: (parent.height - parent.thumb-height) * parent.ratio;
+		width: parent.width - 2px;
+		height: parent.thumb-height;
+		border-radius: 7px;
+		background: @linear-gradient(180deg, UiTheme.scroll-thumb-top 0%, UiTheme.scroll-thumb-bottom 100%);
+		border-width: 1px;
+		border-color: UiTheme.scroll-thumb-edge;
+
+		Rectangle {
+			x: (parent.width - 7px) / 2;
+			y: (parent.height - 2px) / 2;
+			width: 7px;
+			height: 2px;
+			border-radius: 1px;
+			background: UiTheme.dialog-muted;
+		}
+	}
+}
+
+// The sheet's corner key is the shared `CornerBand` from controls.slint, the
+// same Close/Back plate the connections applet and the view menu use.
+
+// The top panel: the compositor's darkening over the folder behind, with the
+// focused option's help text in a flush, translucent strip along the bottom
+// edge.
+export component ConfigEditorTopSurface inherits Window {
+	in property <string> window-title: "clam-applet-top";
+	title: root.window-title;
+	no-frame: true;
+	preferred-width: UiTheme.min-width;
+	preferred-height: UiTheme.min-height;
+	min-width: 0px;
+	min-height: 0px;
+	max-width: 100000px;
+	max-height: 100000px;
+	background: transparent;
+
+	in property <string> comment: "";
+
+	if root.comment != "": comment-box := Rectangle {
+		x: 0px;
+		y: max(0px, parent.height - self.height);
+		width: parent.width;
+		height: max(64px, comment-text.preferred-height + 16px);
+		background: #101010d9;
+
+		Rectangle {
+			x: 0px;
+			y: 0px;
+			width: parent.width;
+			height: 1px;
+			background: #ffffff2e;
+		}
+		comment-text := Text {
+			x: 16px;
+			y: 8px;
+			width: parent.width - 32px;
+			height: max(16px, self.preferred-height);
+			text: root.comment;
+			color: UiTheme.ink-on-dark;
+			font-size: UiTheme.font-small;
+			vertical-alignment: center;
+			wrap: word-wrap;
+			overflow: clip;
+		}
+	}
+}
+
+// The bottom panel: the dimmed folder with the editor's card over it.
+export component ConfigEditorSurface inherits Window {
+	in property <string> window-title: "clam-applet-bottom";
+	title: root.window-title;
+	no-frame: true;
+	preferred-width: UiTheme.min-width;
+	preferred-height: UiTheme.min-height;
+	min-width: 0px;
+	min-height: 0px;
+	max-width: 100000px;
+	max-height: 100000px;
+	background: transparent;
+
+	in property <string> heading: "";
+	in property <string> subheading: "";
+	in property <bool> loading: false;
+	// 0 the category menu, 1 the chosen category's options.
+	in property <int> page: 0;
+	in property <[CategoryRow]> categories;
+	in property <[ConfigRow]> rows;
+	in property <int> current: 0;
+	in property <bool> cursor-visible: false;
+	in property <string> sound: "";
+	in property <int> sound-tick: 0;
+	in property <bool> picking: false;
+	in property <string> picker-title: "";
+	in property <[SelectOption]> picker-options;
+	in property <int> picker-current: 0;
+
+	// A value edit is drawn in this window over the card, so the dialog host
+	// keeps two Skia windows instead of opening a third for the nested dialog.
+	in property <bool> nested-open: false;
+	in property <DialogKind> nested-kind: DialogKind.message;
+	in property <string> nested-title: "";
+	in property <string> nested-message: "";
+	in property <image> nested-icon;
+	in property <bool> nested-has-icon: false;
+	in property <[DialogAnswer]> nested-answers;
+	in property <[DialogOption]> nested-options;
+	in property <string> nested-cancel-label: "Cancel";
+	in property <int> nested-selected: 0;
+	in property <[NumberField]> nested-fields;
+	in-out property <int> nested-number-current: 0;
+
+	callback category-tapped(int);
+	callback row-tapped(int);
+	callback row-choice(int, int);
+	callback row-step(int, int);
+	callback back();
+	callback picker-chosen(string);
+	callback picker-cancelled();
+	callback nested-answered(string);
+	callback nested-cancelled();
+	callback nested-number-values();
+	callback nested-number-stepped(int, int);
+
+	changed sound-tick => {
+		if (root.sound-tick > 0 && root.sound != "") {
+			UiSound.play(root.sound);
+		}
+	}
+
+	private property <length> card-x: EditorMetrics.card-margin;
+	private property <length> card-width: max(0px, root.width - EditorMetrics.card-margin * 2);
+	private property <length> body-y: EditorMetrics.header-height + 1px;
+	// The body draws under the floating corner key; its scroll range ends
+	// above the key, so the last row always clears it.
+	private property <length> body-height: max(0px, root.height - root.body-y);
+	private property <length> body-safe-height: max(0px, root.height - root.body-y - EditorMetrics.chip-size - EditorMetrics.scroll-margin);
+	private property <length> view-width: max(0px, root.card-width - EditorMetrics.scroll-gutter);
+	private property <length> row-x: EditorMetrics.card-pad;
+	private property <length> row-width: max(0px, root.view-width - EditorMetrics.card-pad * 2);
+
+	// The compositor darkens the folder behind the window. This layer only
+	// catches a tap on the side gaps, which closes the editor.
+	TouchArea {
+		x: 0px;
+		y: 0px;
+		width: 100%;
+		height: 100%;
+		clicked => { root.back(); }
+	}
+
+	// The card: flush with the top and bottom edges, inset from the sides.
+	card := Rectangle {
+		x: root.card-x;
+		y: 0px;
+		width: root.card-width;
+		height: root.height;
+		background: @linear-gradient(180deg, UiTheme.dialog-panel-top 0%, UiTheme.dialog-panel-bottom 100%);
+		border-width: 1px;
+		border-color: UiTheme.hairline;
+		drop-shadow-blur: 18px;
+		drop-shadow-offset-y: 6px;
+		drop-shadow-color: #60000000;
+		clip: true;
+
+		// Inner top bevel highlight.
+		Rectangle {
+			x: 1px;
+			y: 1px;
+			width: parent.width - 2px;
+			height: 1px;
+			background: UiTheme.dialog-key-rim;
+		}
+
+		// Swallow taps on the card's own background so they do not reach the
+		// dimmed backdrop behind it and close the editor.
+		TouchArea {}
+
+		// Header.
+		Rectangle {
+			x: 0px;
+			y: 0px;
+			width: parent.width;
+			height: EditorMetrics.header-height;
+			background: @linear-gradient(180deg, UiTheme.dialog-header-top 0%, UiTheme.dialog-header-bottom 100%);
+		}
+		Text {
+			x: 16px;
+			y: 4px;
+			width: parent.width - 32px;
+			height: 32px;
+			text: root.heading;
+			color: UiTheme.dialog-ink;
+			font-size: UiTheme.font-title;
+			font-weight: 600;
+			horizontal-alignment: center;
+			vertical-alignment: center;
+			overflow: elide;
+		}
+		if root.subheading != "": Text {
+			x: 16px;
+			y: 34px;
+			width: parent.width - 32px;
+			height: 20px;
+			text: root.subheading;
+			color: UiTheme.dialog-muted;
+			font-size: UiTheme.font-small;
+			horizontal-alignment: center;
+			vertical-alignment: center;
+			overflow: elide;
+		}
+		Rectangle {
+			x: 0px;
+			y: EditorMetrics.header-height - 2px;
+			width: parent.width;
+			height: 1px;
+			background: UiTheme.dialog-key-rim;
+		}
+		Rectangle {
+			x: 0px;
+			y: EditorMetrics.header-height - 1px;
+			width: parent.width;
+			height: 1px;
+			background: UiTheme.hairline;
+		}
+
+		// The sheet's fine stripes, like the view settings body.
+		Scanlines {
+			x: 1px;
+			y: root.body-y;
+			width: parent.width - 2px;
+			height: max(0px, parent.height - root.body-y);
+		}
+
+		// The category menu. It slides out to the left as the options page
+		// arrives.
+		Rectangle {
+			x: -root.page * root.card-width;
+			y: root.body-y;
+			width: root.card-width;
+			height: root.body-height;
+			animate x { duration: 300ms; easing: cubic-bezier(0.3, 0, 0.2, 1); }
+
+			cats-view := ClamScroll {
+				x: 0px;
+				y: 0px;
+				width: root.view-width;
+				height: root.body-height;
+				content-height: 8px + root.categories.length * EditorMetrics.category-stride + 8px + EditorMetrics.chip-size + EditorMetrics.scroll-margin;
+				step: EditorMetrics.category-stride;
+				interactive: !root.picking;
+
+				tapped(x, y) => {
+					let slot = floor((y - 8px) / EditorMetrics.category-stride);
+					let within = (y - 8px) - slot * EditorMetrics.category-stride;
+					if (slot >= 0 && slot < root.categories.length && within < EditorMetrics.category-height) {
+						root.category-tapped(slot);
+					}
+				}
+
+				Rectangle {
+					y: 0px;
+					width: root.view-width;
+					height: cats-view.content-height;
+					background: transparent;
+
+					for category[index] in root.categories: CategoryRowView {
+						x: root.row-x;
+						y: 8px + index * EditorMetrics.category-stride;
+						width: root.row-width;
+						entry: category;
+						focused: index == root.current;
+						cursor-visible: root.cursor-visible && !root.picking;
+						pressed: cats-view.holding
+							&& floor((cats-view.hold-y - 8px) / EditorMetrics.category-stride) == index;
+					}
+
+					if root.categories.length == 0: Text {
+						x: 18px;
+						y: 24px;
+						width: parent.width - 36px;
+						height: 40px;
+						text: root.loading ? "Loading options…" : "No options.";
+						color: UiTheme.dialog-muted;
+						font-size: UiTheme.font-body;
+						horizontal-alignment: center;
+						vertical-alignment: center;
+					}
+				}
+			}
+
+			ScrollTrack {
+				x: root.view-width;
+				y: 8px;
+				scroll: cats-view.scroll;
+				max-scroll: cats-view.max-scroll;
+				content-height: cats-view.content-height;
+				view-height: cats-view.height;
+				height: max(0px, root.body-height - 16px);
+			}
+		}
+
+		// The options page, carrying the chosen category, sliding in from the
+		// right.
+		Rectangle {
+			x: root.card-width - root.page * root.card-width;
+			y: root.body-y;
+			width: root.card-width;
+			height: root.body-height;
+			animate x { duration: 300ms; easing: cubic-bezier(0.3, 0, 0.2, 1); }
+
+			rows-view := ClamScroll {
+				x: 0px;
+				y: 0px;
+				width: root.view-width;
+				height: root.body-height;
+				content-height: 8px + root.rows.length * EditorMetrics.row-stride + 8px + EditorMetrics.chip-size + EditorMetrics.scroll-margin;
+				step: EditorMetrics.row-stride;
+				interactive: !root.picking;
+
+				tapped(x, y) => {
+					let slot = floor((y - 8px) / EditorMetrics.row-stride);
+					let within = (y - 8px) - slot * EditorMetrics.row-stride;
+					if (slot >= 0 && slot < root.rows.length && within < EditorMetrics.row-height) {
+						root.row-tapped(slot);
+					}
+				}
+
+				Rectangle {
+					y: 0px;
+					width: root.view-width;
+					height: rows-view.content-height;
+					background: transparent;
+
+					for row[index] in root.rows: ConfigRowView {
+						x: root.row-x;
+						y: 8px + index * EditorMetrics.row-stride;
+						width: root.row-width;
+						entry: row;
+						focused: index == root.current;
+						cursor-visible: root.cursor-visible && !root.picking;
+						pressed: rows-view.holding
+							&& floor((rows-view.hold-y - 8px) / EditorMetrics.row-stride) == index;
+						choice-selected(choice) => { root.row-choice(index, choice); }
+						stepped(delta) => { root.row-step(index, delta); }
+					}
+
+					if root.rows.length == 0: Text {
+						x: 18px;
+						y: 24px;
+						width: parent.width - 36px;
+						height: 40px;
+						text: root.loading ? "Loading options…" : "No options in this category.";
+						color: UiTheme.dialog-muted;
+						font-size: UiTheme.font-body;
+						horizontal-alignment: center;
+						vertical-alignment: center;
+					}
+				}
+			}
+
+			ScrollTrack {
+				x: root.view-width;
+				y: 8px;
+				scroll: rows-view.scroll;
+				max-scroll: rows-view.max-scroll;
+				content-height: rows-view.content-height;
+				view-height: rows-view.height;
+				height: max(0px, root.body-height - 16px);
+			}
+		}
+	}
+
+	// The corner key is the shared Close/Back plate, flush with the screen's
+	// bottom-left and outside the card's side gap.
+	CornerBand {
+		x: 0px;
+		y: root.height - self.height;
+		label: root.page == 0 ? "Close" : "Back";
+		clicked => { root.back(); }
+	}
+
+	changed current => { root.keep_current_visible(); }
+	changed rows => { root.keep_current_visible(); }
+	changed categories => { root.keep_current_visible(); }
+	changed page => { root.keep_current_visible(); }
+	// The window's height arrives after the first property set when the applet
+	// opens. Re-run the focus scroll once it is real, so the list does not open
+	// scrolled past the focused row.
+	changed height => { root.keep_current_visible(); }
+
+	// Keep the focused plate in view. Both pages use the exact same stride the
+	// rows are laid out with, and the ring is drawn inside the row itself, so
+	// the border can never land on a different row than the one focused.
+	public function keep_current_visible() {
+		if (root.body-height <= 1px) {
+			return;
+		}
+		let category-y = 8px + root.current * EditorMetrics.category-stride;
+		let row-y = 8px + root.current * EditorMetrics.row-stride;
+		if (root.page == 0) {
+			if (category-y < cats-view.scroll) {
+				cats-view.glide_to(max(0px, category-y - 8px));
+			} else if (category-y + EditorMetrics.category-height > cats-view.scroll + root.body-safe-height) {
+				cats-view.glide_to(category-y + EditorMetrics.category-height - root.body-safe-height + 8px);
+			}
+		} else {
+			if (row-y < rows-view.scroll) {
+				rows-view.glide_to(max(0px, row-y - 8px));
+			} else if (row-y + EditorMetrics.row-height > rows-view.scroll + root.body-safe-height) {
+				rows-view.glide_to(row-y + EditorMetrics.row-height - root.body-safe-height + 8px);
+			}
+		}
+	}
+
+	SelectDialog {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		open: root.picking;
+		title: root.picker-title;
+		options: root.picker-options;
+		current: root.picker-current;
+		filterable: false;
+		chosen(value) => { root.picker-chosen(value); }
+		cancelled => { root.picker-cancelled(); }
+	}
+
+	if root.nested-open: Rectangle {
+		x: 0px;
+		y: 0px;
+		width: 100%;
+		height: 100%;
+		background: #80000000;
+	}
+
+	SystemDialog {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		open: root.nested-open && root.nested-fields.length == 0;
+		kind: root.nested-kind;
+		title: root.nested-title;
+		message: root.nested-message;
+		icon: root.nested-icon;
+		has-icon: root.nested-has-icon;
+		answers: root.nested-answers;
+		options: root.nested-options;
+		cancel-label: root.nested-cancel-label;
+		selected: root.nested-selected;
+		answered(id) => { root.nested-answered(id); }
+		cancelled => { root.nested-cancelled(); }
+	}
+
+	NumberDialog {
+		x: 0px;
+		y: 0px;
+		width: parent.width;
+		height: parent.height;
+		open: root.nested-open && root.nested-fields.length > 0;
+		title: root.nested-title;
+		fields: root.nested-fields;
+		current <=> root.nested-number-current;
+		stepped(field, delta) => { root.nested-number-stepped(field, delta); }
+		escaped => { root.nested-cancelled(); }
+		accepted => { root.nested-number-values(); }
+	}
+}

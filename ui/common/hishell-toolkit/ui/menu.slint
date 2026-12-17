@@ -1,0 +1,113 @@
+// Menu bar and dialog primitives.
+
+import { Theme, ActionButton } from "theme.slint";
+import { SheetBackdrop } from "sheet.slint";
+
+export component MenuBar inherits Rectangle {
+	in property <[ActionButton]> actions;
+	callback activated(string);
+
+	height: 28px;
+	background: Theme.surface;
+
+	HorizontalLayout {
+		padding-left: 6px;
+		padding-right: 6px;
+		spacing: 2px;
+		// `alignment` aligns along the main axis only; the cross axis defaults
+		// to stretch, which pins these fixed-height cells to the top of the
+		// bar. Center them instead.
+		cross-axis-alignment: center;
+		for action in root.actions: Rectangle {
+			height: 24px;
+			width: text.preferred-width + 18px;
+			border-radius: 5px;
+			background: touch.pressed ? Theme.outline : transparent;
+
+			text := Text {
+				text: action.title;
+				color: action.enabled ? Theme.text : Theme.text-muted;
+				font-size: Theme.font-caption;
+				horizontal-alignment: center;
+				vertical-alignment: center;
+			}
+			touch := TouchArea {
+				enabled: action.enabled;
+				clicked => { root.activated(action.id); }
+			}
+		}
+		Rectangle { horizontal-stretch: 1; background: transparent; }
+	}
+}
+
+export component Dialog inherits Rectangle {
+	in property <string> title;
+	in property <string> message;
+	in property <[ActionButton]> actions;
+	in-out property <bool> open;
+	callback activated(string);
+
+	visible: open;
+	background: transparent;
+
+	// A dialog is modal: it swallows the pointer but only its keys close it.
+	SheetBackdrop {
+		open: root.open;
+		strength: 0.4;
+		dismissable: false;
+	}
+
+	card := Rectangle {
+		width: min(parent.width - 48px, 340px);
+		height: max(120px, body.preferred-height + 48px);
+		x: (parent.width - self.width) / 2;
+		y: (parent.height - self.height) / 2;
+		border-radius: 14px;
+		background: Theme.surface-strong;
+		drop-shadow-blur: 20px;
+		drop-shadow-color: #40000000;
+
+		VerticalLayout {
+			padding: 16px;
+			spacing: 8px;
+
+			Text {
+				text: root.title;
+				color: Theme.text;
+				font-size: Theme.font-body;
+				font-weight: 600;
+			}
+
+			body := Text {
+				text: root.message;
+				color: Theme.text-muted;
+				font-size: Theme.font-caption;
+				wrap: word-wrap;
+				vertical-stretch: 1;
+			}
+
+			HorizontalLayout {
+				alignment: end;
+				cross-axis-alignment: center;
+				spacing: 8px;
+				for action in root.actions: Rectangle {
+					height: 28px;
+					width: a-text.preferred-width + 22px;
+					border-radius: 7px;
+					background: action-touch.pressed ? Theme.outline : Theme.accent;
+
+					a-text := Text {
+						text: action.title;
+						color: Theme.accent-text;
+						font-size: Theme.font-caption;
+						horizontal-alignment: center;
+						vertical-alignment: center;
+					}
+					action-touch := TouchArea {
+						clicked => { root.activated(action.id); }
+					}
+				}
+			}
+		}
+	}
+}

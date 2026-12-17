@@ -1,0 +1,73 @@
+// Reusable sheet surfaces: the dimmed backdrop and the bottom sheet that
+// grows from a bar. Shared by the action bar's menu and the header path
+// strip, so every expandable surface dims the panel the same way.
+
+import { Theme } from "theme.slint";
+
+// The dimmed, input-swallowing layer a surface shows while it is open. It
+// covers its whole parent and swallows pointer input, so nothing behind the
+// sheet can be touched. The owner decides the geometry by where it places
+// this; `strength` lets a lighter surface dim less.
+export component SheetBackdrop inherits Rectangle {
+	in property <bool> open: false;
+	in property <color> tint: #000000;
+	in property <float> strength: 0.38;
+	// A modal surface keeps the input swallow but does not close on a tap;
+	// a dismissable surface reports the tap through `dismissed`.
+	in property <bool> dismissable: true;
+	callback dismissed();
+
+	width: 100%;
+	height: 100%;
+	background: root.tint;
+	opacity: root.open ? root.strength : 0;
+	visible: root.opacity > 0.005;
+	animate opacity { duration: Theme.motion-fast; easing: ease-out; }
+
+	TouchArea {
+		enabled: root.open;
+		clicked => {
+			if (root.dismissable) {
+				root.dismissed();
+			}
+		}
+	}
+}
+
+// A bottom surface that can grow into a sheet. The caller places its bar and
+// its expanded content as children; when `expanded` is set, a dimmed backdrop
+// covers the whole surface and swallows pointer input, so the view behind
+// cannot be interacted with while the sheet is open. The caller owns the
+// sheet geometry, which keeps this component free of skin constants.
+export component ExpandableSheet inherits Rectangle {
+	in property <bool> expanded: false;
+	in property <bool> shown: true;
+	in property <length> collapsed-height: 46px;
+	in property <length> expanded-height: 150px;
+	callback dismissed();
+
+	width: 100%;
+	height: 100%;
+	background: transparent;
+	clip: true;
+
+	SheetBackdrop {
+		open: root.expanded;
+		dismissed => { root.dismissed(); }
+	}
+
+	// The bar slides straight up and down without resizing, so its contents
+	// never re-layout or squash during the transition.
+	sheet := Rectangle {
+		x: 0;
+		y: root.height - (root.shown ? (root.expanded ? root.expanded-height : root.collapsed-height) : 0px);
+		width: root.width;
+		height: max(root.expanded-height, root.collapsed-height);
+		background: transparent;
+		clip: true;
+
+		animate y { duration: Theme.motion-fast; easing: ease-out; }
+
+		@children
+	}
+}
